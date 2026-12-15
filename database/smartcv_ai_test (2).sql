@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 15, 2026 at 09:49 AM
+-- Generation Time: Dec 15, 2026 at 11:13 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -150,6 +150,7 @@ CREATE TABLE `analysis_unrecognized_skills` (
   `normalized_name_snapshot` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   `suggested_type` enum('HARD','SOFT','UNKNOWN') NOT NULL DEFAULT 'UNKNOWN',
   `source` enum('JD','CV','BOTH') NOT NULL,
+  `ai_explanation` varchar(1000) DEFAULT NULL,
   `created_at` datetime(3) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

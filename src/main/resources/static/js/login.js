@@ -306,8 +306,16 @@
             // Xóa mật khẩu khỏi form sau khi đăng nhập thành công.
             passwordInput.value = "";
 
-            // Chuyển đến Dashboard.
-            window.location.replace("/dashboard.html");
+            // Điều hướng theo vai trò tài khoản.
+            const role = String(currentUser.role || "").toUpperCase();
+
+            if (role === "ADMIN") {
+                window.location.replace("/admin-dashboard.html");
+            } else if (role === "USER") {
+                window.location.replace("/dashboard.html");
+            } else {
+                showMessage("Vai trò tài khoản không hợp lệ. Vui lòng liên hệ quản trị viên.");
+            }
 
         } catch (error) {
             console.error("Login error:", error);
