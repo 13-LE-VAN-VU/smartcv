@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+          content="Phân tích mức độ phù hợp giữa CV và Job Description bằng SmartCV AI.">
+
+    <title>Phân tích CV – JD | SmartCV AI</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/analysis.css">
+</head>
+
+<body>
+<div class="dashboard analysis-page">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <a href="/dashboard.html" class="brand">
+            <span class="brand-logo"></span>
+            <span>SmartCV</span>
+        </a>
+
+        <nav class="navigation" aria-label="Điều hướng chính">
+            <div class="sidebar-label">Không gian làm việc</div>
+
+            <a href="/dashboard.html" class="nav-item">
+                <span class="nav-icon">01</span>
+                <span>Tổng quan</span>
+            </a>
+
+            <a href="/cvs.html" class="nav-item">
+                <span class="nav-icon">02</span>
+                <span>Quản lý CV</span>
+            </a>
+
+            <a href="/analysis.html"
+               class="nav-item active"
+               aria-current="page">
+                <span class="nav-icon">03</span>
+                <span>Phân tích CV – JD</span>
+            </a>
+
+            <button class="nav-item unavailable"
+                    type="button"
+                    disabled>
+                <span class="nav-icon">04</span>
+                <span>Lịch sử phân tích</span>
+                <small>Sắp có</small>
+            </button>
+
+            <div class="sidebar-label secondary-label">Cá nhân</div>
+
+            <button class="nav-item unavailable"
+                    type="button"
+                    disabled>
+                <span class="nav-icon">05</span>
+                <span>Thông tin tài khoản</span>
+                <small>Sắp có</small>
+            </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <span class="note-dot"></span>
+            <span>SMARTCV AI / VERSION 1.0</span>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- TOPBAR -->
+        <header class="topbar">
+            <div>
+                <span class="eyebrow">CV ANALYSIS WORKSPACE</span>
+                <h1>Phân tích CV – JD</h1>
+            </div>
+
+            <div class="topbar-user">
+                <div class="user-avatar" id="userAvatar">U</div>
+
+                <div class="user-summary">
+                    <strong id="headerUsername">Đang tải...</strong>
+                    <span id="headerRole">Đang xác thực</span>
+                </div>
+
+                <button type="button"
+                        id="logoutButton"
+                        class="logout-button">
+                    Đăng xuất
+                </button>
+            </div>
+        </header>
+
+        <!-- PAGE LOADING -->
+        <section id="pageLoading" class="state-panel">
+            <div class="loading-mark"></div>
+            <p>Đang xác minh phiên đăng nhập...</p>
+        </section>
+
+        <!-- PAGE ERROR -->
+        <section id="pageError"
+                 class="state-panel error-state"
+                 hidden>
+            <h2>Không thể tải trang phân tích</h2>
+
+            <p id="pageErrorMessage">
+                Đã xảy ra lỗi khi xác minh tài khoản.
+            </p>
+
+            <button type="button"
+                    id="retryPageButton"
+                    class="primary-button">
+                Thử lại
+            </button>
+        </section>
+
+        <!-- PAGE CONTENT -->
+        <div id="analysisContent" hidden>
+
+            <!-- ALERT REGION -->
+            <section id="alertRegion"
+                     class="analysis-alert-region"
+                     aria-live="polite"
+                     aria-atomic="false">
+            </section>
+
+            <!-- PAGE INTRO -->
+            <section class="analysis-intro">
+                <div>
+                    <span class="eyebrow">01 / MATCH ANALYSIS</span>
+
+                    <h2>
+                        Đánh giá mức độ phù hợp
+                        <em>CV của bạn</em>
+                    </h2>
+
+                    <p>
+                        Chọn hồ sơ CV đã xử lý thành công và cung cấp
+                        Job Description để hệ thống phân tích kỹ năng,
+                        mức độ tương thích và khả năng đáp ứng yêu cầu tuyển dụng.
+                    </p>
+                </div>
+
+                <div class="analysis-step-indicator"
+                     aria-label="Quy trình phân tích">
+                    <span class="analysis-step active"
+                          id="stepIndicatorInput">
+                        <span>01</span>
+                        Nhập liệu
+                    </span>
+
+                    <span class="step-divider"></span>
+
+                    <span class="analysis-step"
+                          id="stepIndicatorProcessing">
+                        <span>02</span>
+                        Phân tích
+                    </span>
+
+                    <span class="step-divider"></span>
+
+                    <span class="analysis-step"
+                          id="stepIndicatorReport">
+                        <span>03</span>
+                        Báo cáo
+                    </span>
+                </div>
+            </section>
+
+            <!-- ================================================= -->
+            <!-- STATE 1: INPUT -->
+            <!-- ================================================= -->
+            <section id="inputState"
+                     class="analysis-state">
+
+                <div class="analysis-section-heading">
+                    <div>
+                        <span class="eyebrow">02 / INPUT DATA</span>
+                        <h2>Thông tin phân tích</h2>
+                    </div>
+
+                    <span class="section-index">01 — 03</span>
+                </div>
+
+                <div class="analysis-input-grid">
+
+                    <!-- CV SELECTION -->
+                    <section class="analysis-panel cv-selection-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <span class="panel-index">01</span>
+                                <h3>Chọn hồ sơ CV</h3>
+                            </div>
+
+                            <a href="/cvs.html" class="text-link">
+                                Quản lý CV
+                            </a>
+                        </div>
+
+                        <p class="panel-description">
+                            Chỉ những CV đã trích xuất dữ liệu thành công
+                            mới có thể sử dụng để phân tích.
+                        </p>
+
+                        <!-- CV LOADING -->
+                        <div id="cvListLoading"
+                             class="inline-loading">
+                            <span class="loading-mark"></span>
+                            <span>Đang tải danh sách CV...</span>
+                        </div>
+
+                        <!-- CV LIST -->
+                        <div id="cvList"
+                             class="analysis-cv-list"
+                             aria-label="Danh sách CV"
+                             hidden>
+                        </div>
+
+                        <!-- CV EMPTY -->
+                        <div id="cvEmptyState"
+                             class="analysis-empty-state"
+                             hidden>
+                            <div class="empty-symbol">CV</div>
+
+                            <h4>Chưa có CV khả dụng</h4>
+
+                            <p>
+                                Bạn cần tải lên CV và chờ hệ thống
+                                trích xuất dữ liệu thành công trước khi
+                                bắt đầu phân tích.
+                            </p>
+
+                            <a href="/cvs.html"
+                               class="primary-button link-button">
+                                Quản lý CV
+                            </a>
+                        </div>
+
+                        <!-- CV LOAD ERROR -->
+                        <div id="cvListError"
+                             class="inline-error"
+                             hidden>
+                            <p id="cvListErrorMessage">
+                                Không thể tải danh sách CV.
+                            </p>
+
+                            <button type="button"
+                                    id="retryCvListButton"
+                                    class="secondary-button">
+                                Tải lại danh sách
+                            </button>
+                        </div>
+
+                        <div id="selectedCvSummary"
+                             class="selected-cv-summary"
+                             hidden>
+                            <span class="summary-label">
+                                CV ĐÃ CHỌN
+                            </span>
+
+                            <strong id="selectedCvName">—</strong>
+
+                            <span id="selectedCvMeta">—</span>
+                        </div>
+                    </section>
+
+                    <!-- JOB DESCRIPTION -->
+                    <section class="analysis-panel job-input-panel">
+                        <div class="panel-heading">
+                            <div>
+                                <span class="panel-index">02</span>
+                                <h3>Job Description</h3>
+                            </div>
+
+                            <span class="required-label">
+                                BẮT BUỘC
+                            </span>
+                        </div>
+
+                        <form id="analysisForm" novalidate>
+
+                            <!-- JOB TITLE -->
+                            <div class="form-field">
+                                <label for="jobTitle">
+                                    Vị trí ứng tuyển
+                                    <span class="required-mark">*</span>
+                                </label>
+
+                                <input
+                                        type="text"
+                                        id="jobTitle"
+                                        name="jobTitle"
+                                        maxlength="255"
+                                        placeholder="Ví dụ: Java Backend Developer"
+                                        autocomplete="off"
+                                        required
+                                        aria-describedby="jobTitleError"
+                                >
+
+                                <div class="field-footer">
+                                    <span id="jobTitleError"
+                                          class="field-error"
+                                          hidden>
+                                    </span>
+
+                                    <span class="character-counter"
+                                          id="jobTitleCounter">
+                                        0 / 255
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- JOB DESCRIPTION TEXT -->
+                            <div class="form-field">
+                                <label for="jobDescription">
+                                    Nội dung mô tả công việc
+                                    <span class="required-mark">*</span>
+                                </label>
+
+                                <textarea
+                                        id="jobDescription"
+                                        name="jobDescription"
+                                        rows="13"
+                                        placeholder="Dán nội dung Job Description tại đây...
+
+Ví dụ:
+- Mô tả công việc
+- Yêu cầu kỹ năng chuyên môn
+- Kinh nghiệm làm việc
+- Kỹ năng mềm
+- Yêu cầu khác"
+                                        required
+                                        aria-describedby="jobDescriptionError jobDescriptionCounter"
+                                ></textarea>
+
+                                <div class="field-footer">
+                                    <span id="jobDescriptionError"
+                                          class="field-error"
+                                          hidden>
+                                    </span>
+
+                                    <span class="character-counter"
+                                          id="jobDescriptionCounter">
+                                        0 ký tự
+                                    </span>
+                                </div>
+
+                                <p class="field-hint">
+                                    Nội dung JD được sử dụng làm dữ liệu
+                                    đầu vào cho lần phân tích này.
+                                </p>
+                            </div>
+
+                        </form>
+                    </section>
+                </div>
+
+                <!-- READINESS -->
+                <section class="readiness-panel">
+                    <div class="readiness-content">
+                        <span class="eyebrow">03 / READINESS CHECK</span>
+
+                        <h3>Sẵn sàng phân tích?</h3>
+
+                        <p>
+                            Kiểm tra các điều kiện cần thiết trước khi
+                            gửi yêu cầu đến hệ thống.
+                        </p>
+
+                        <ul id="readinessChecklist" class="readiness-checklist">
+                            <li id="checkCv" class="check-item" data-readiness="cv">
+                                <span class="check-icon"
+                                      aria-hidden="true"></span>
+                                <span>Đã chọn CV hợp lệ</span>
+                            </li>
+
+                            <li id="checkJobTitle" class="check-item" data-readiness="jobTitle">
+                                <span class="check-icon"
+                                      aria-hidden="true"></span>
+                                <span>Đã nhập vị trí ứng tuyển</span>
+                            </li>
+
+                            <li id="checkJobDescription" class="check-item" data-readiness="jd">
+                                <span class="check-icon"
+                                      aria-hidden="true"></span>
+                                <span>Đã nhập Job Description</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="readiness-action">
+                        <span id="readinessStatus"
+                              class="readiness-status">
+                            Chưa đủ điều kiện
+                        </span>
+
+                        <button type="submit"
+                                form="analysisForm"
+                                id="startAnalysisButton"
+                                class="primary-button"
+                                disabled>
+                            Bắt đầu phân tích
+                            <span aria-hidden="true">↗</span>
+                        </button>
+
+                        <p>
+                            Quá trình phân tích chỉ bắt đầu sau khi
+                            bạn xác nhận gửi dữ liệu.
+                        </p>
+                    </div>
+                </section>
+
+            </section>
+
+            <!-- ================================================= -->
+            <!-- STATE 2: PROCESSING -->
+            <!-- ================================================= -->
+            <section id="processingState"
+                     class="analysis-state"
+                     hidden>
+
+                <div class="analysis-section-heading">
+                    <div>
+                        <span class="eyebrow">02 / PROCESSING</span>
+                        <h2>Đang phân tích dữ liệu</h2>
+                    </div>
+
+                    <span class="section-index">02 — 03</span>
+                </div>
+
+                <section class="processing-hero">
+                    <div class="processing-indicator"
+                         aria-hidden="true">
+                        <span></span>
+                    </div>
+
+                    <div>
+                        <span class="eyebrow">SMARTCV AI ENGINE</span>
+
+                        <h3 id="processingTitle">
+                            Yêu cầu đã được tiếp nhận
+                        </h3>
+
+                        <p id="processingMessage"
+                           aria-live="polite">
+                            Đang chờ hệ thống xử lý.
+                        </p>
+                    </div>
+                </section>
+
+                <!-- TASK LIST -->
+                <section class="analysis-panel task-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="panel-index">01</span>
+                            <h3>Tiến trình xử lý</h3>
+                        </div>
+
+                        <span id="analysisStatusLabel"
+                              class="status-label">
+                            PENDING
+                        </span>
+                    </div>
+
+                    <p class="panel-description">
+                        Trạng thái từng công việc được hiển thị theo
+                        dữ liệu thực tế từ hệ thống.
+                    </p>
+
+                    <div id="taskList"
+                         class="analysis-task-list">
+                    </div>
+
+                    <p id="taskListEmpty"
+                       class="empty-hint"
+                       hidden>
+                        Hệ thống chưa cung cấp thông tin công việc xử lý.
+                    </p>
+                </section>
+
+                <!-- INPUT SNAPSHOT -->
+                <section class="analysis-panel snapshot-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <span class="panel-index">02</span>
+                            <h3>Dữ liệu đã gửi</h3>
+                        </div>
+
+                        <span class="readonly-label">READ ONLY</span>
+                    </div>
+
+                    <div class="snapshot-grid">
+                        <div class="snapshot-item">
+                            <span>CV được chọn</span>
+                            <strong id="snapshotCvName">—</strong>
+                        </div>
+
+                        <div class="snapshot-item">
+                            <span>Vị trí ứng tuyển</span>
+                            <strong id="snapshotJobTitle">—</strong>
+                        </div>
+                    </div>
+
+                    <div class="snapshot-jd">
+                        <span>Job Description</span>
+                        <p id="snapshotJobDescription">—</p>
+                    </div>
+                </section>
+
+                <!-- PROCESSING ACTIONS -->
+                <div class="processing-actions">
+                    <p id="trackingStoppedMessage" class="field-hint" hidden></p>
+
+                    <button type="button"
+                            id="resumeTrackingButton"
+                            class="secondary-button"
+                            hidden>
+                        Tiếp tục theo dõi
+                    </button>
+
+                    <p id="processingNotice">
+                        Không đóng trang nếu bạn muốn tiếp tục theo dõi
+                        trạng thái phân tích tại đây.
+                    </p>
+
+                    <button type="button"
+                            id="stopWatchingButton"
+                            class="secondary-button">
+                        Dừng theo dõi
+                    </button>
+                </div>
+
+                <!-- TIMEOUT OPTIONS -->
+                <section id="timeoutPanel"
+                         class="timeout-panel"
+                         hidden>
+                    <h3>Thời gian xử lý lâu hơn dự kiến</h3>
+
+                    <p>
+                        Hệ thống chưa trả về kết quả cuối cùng.
+                        Bạn có thể tiếp tục chờ hoặc dừng theo dõi.
+                        Dừng theo dõi không đồng nghĩa với việc
+                        hủy tác vụ trên máy chủ.
+                    </p>
+
+                    <div class="timeout-actions">
+                        <button type="button"
+                                id="continueWatchingButton"
+                                class="primary-button">
+                            Tiếp tục chờ
+                        </button>
+
+                        <button type="button"
+                                id="timeoutStopWatchingButton"
+                                class="secondary-button">
+                            Dừng theo dõi
+                        </button>
+                    </div>
+                </section>
+
+            </section>
+
+            <!-- ================================================= -->
+            <!-- STATE 3: REPORT -->
+            <!-- ================================================= -->
+            <section id="reportState"
+                     class="analysis-state"
+                     hidden>
+
+                <div class="analysis-section-heading">
+                    <div>
+                        <span class="eyebrow">03 / ANALYSIS REPORT</span>
+                        <h2>Báo cáo phân tích</h2>
+                    </div>
+
+                    <span id="reportStatusLabel"
+                          class="status-label">
+                        COMPLETED
+                    </span>
+                </div>
+
+                <!-- REPORT SUMMARY -->
+                <section class="report-overview">
+                    <div class="report-score-card">
+                        <span class="eyebrow">OVERALL MATCH SCORE</span>
+
+                        <div class="report-score-value">
+                            <strong id="totalScore">—</strong>
+                            <span>/ 100</span>
+                        </div>
+
+                        <span id="scoreDescription"
+                              class="score-description">
+                            Chưa có dữ liệu điểm.
+                        </span>
+
+                        <p id="reportJobTitle">
+                            —
+                        </p>
+                    </div>
+
+                    <div class="report-summary-card">
+                        <span class="eyebrow">ANALYSIS SUMMARY</span>
+
+                        <h3 id="reportSummaryTitle">
+                            Kết quả phân tích
+                        </h3>
+
+                        <p id="reportSummaryMessage">
+                            Báo cáo được tổng hợp từ dữ liệu phân tích
+                            do hệ thống trả về.
+                        </p>
+
+                        <div class="report-meta">
+                            <div>
+                                <span>CV</span>
+                                <strong id="reportCvName">—</strong>
+                            </div>
+
+                            <div>
+                                <span>Vị trí</span>
+                                <strong id="reportPosition">—</strong>
+                            </div>
+
+                            <div>
+                                <span>Thời điểm phân tích</span>
+                                <strong id="reportCreatedAt">—</strong>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- COMPONENT SCORES -->
+                <section class="report-section">
+                    <div class="analysis-section-heading">
+                        <div>
+                            <span class="eyebrow">01 / SCORE BREAKDOWN</span>
+                            <h3>Điểm thành phần</h3>
+                        </div>
+                    </div>
+
+                    <div id="scoreBreakdown"
+                         class="score-breakdown-grid">
+                    </div>
+                </section>
+
+                <!-- SKILLS -->
+                <section class="report-section">
+                    <div class="analysis-section-heading">
+                        <div>
+                            <span class="eyebrow">02 / SKILL ANALYSIS</span>
+                            <h3>Phân tích kỹ năng</h3>
+                        </div>
+                    </div>
+
+                    <div class="skills-report-grid">
+
+                        <!-- MATCHED SKILLS -->
+                        <section class="analysis-panel">
+                            <div class="panel-heading">
+                                <h3>Kỹ năng phù hợp</h3>
+                                <span id="matchedSkillsCount">0</span>
+                            </div>
+
+                            <div id="matchedSkills"
+                                 class="skill-list">
+                            </div>
+
+                            <p id="matchedSkillsEmpty"
+                               class="empty-hint"
+                               hidden>
+                                Chưa có dữ liệu kỹ năng phù hợp.
+                            </p>
+                        </section>
+
+                        <!-- RELATED SKILLS -->
+                        <section class="analysis-panel">
+                            <div class="panel-heading">
+                                <h3>Kỹ năng liên quan</h3>
+                                <span id="relatedSkillsCount">0</span>
+                            </div>
+
+                            <div id="relatedSkills"
+                                 class="skill-list">
+                            </div>
+
+                            <p id="relatedSkillsEmpty"
+                               class="empty-hint"
+                               hidden>
+                                Chưa có kỹ năng liên quan.
+                            </p>
+                        </section>
+
+                        <!-- MISSING SKILLS -->
+                        <section class="analysis-panel">
+                            <div class="panel-heading">
+                                <h3>Kỹ năng còn thiếu</h3>
+                                <span id="missingSkillsCount">0</span>
+                            </div>
+
+                            <div id="missingSkills"
+                                 class="skill-list">
+                            </div>
+
+                            <p id="missingSkillsEmpty"
+                               class="empty-hint"
+                               hidden>
+                                Chưa có dữ liệu kỹ năng còn thiếu.
+                            </p>
+                        </section>
+
+                    </div>
+                </section>
+
+                <!-- ATS -->
+                <section class="report-section">
+                    <div class="analysis-section-heading">
+                        <div>
+                            <span class="eyebrow">03 / ATS EVALUATION</span>
+                            <h3>Đánh giá ATS</h3>
+                        </div>
+                    </div>
+
+                    <section class="analysis-panel ats-panel">
+                        <div id="atsResults"
+                             class="ats-results">
+                        </div>
+
+                        <p id="atsResultsEmpty"
+                           class="empty-hint"
+                           hidden>
+                            Chưa có dữ liệu đánh giá ATS.
+                        </p>
+                    </section>
+                </section>
+
+                <!-- SUGGESTIONS -->
+                <section class="report-section">
+                    <div class="analysis-section-heading">
+                        <div>
+                            <span class="eyebrow">04 / IMPROVEMENT</span>
+                            <h3>Gợi ý cải thiện CV</h3>
+                        </div>
+                    </div>
+
+                    <section class="analysis-panel suggestions-panel">
+                        <div id="suggestionsList"
+                             class="suggestions-list">
+                        </div>
+
+                        <p id="suggestionsEmpty"
+                           class="empty-hint"
+                           hidden>
+                            Chưa có gợi ý cải thiện từ hệ thống.
+                        </p>
+                    </section>
+                </section>
+
+                <!-- TASK DETAILS -->
+                <section class="report-section">
+                    <div class="analysis-section-heading">
+                        <div>
+                            <span class="eyebrow">05 / PROCESS DETAILS</span>
+                            <h3>Chi tiết xử lý</h3>
+                        </div>
+                    </div>
+
+                    <section class="analysis-panel">
+                        <div id="reportTaskList"
+                             class="analysis-task-list">
+                        </div>
+                    </section>
+                </section>
+
+                <!-- REPORT ACTIONS -->
+                <section class="report-actions">
+                    <div>
+                        <span class="eyebrow">NEXT STEP</span>
+                        <h3>Tiếp tục tối ưu hồ sơ</h3>
+                        <p>
+                            Bạn có thể sử dụng một JD khác hoặc
+                            lựa chọn CV khác để thực hiện phân tích mới.
+                        </p>
+                    </div>
+
+                    <div class="report-action-buttons">
+                        <button type="button"
+                                id="newAnalysisButton"
+                                class="primary-button">
+                            Phân tích JD khác
+                        </button>
+
+                        <a href="/cvs.html"
+                           class="secondary-button link-button">
+                            Quản lý CV
+                        </a>
+                    </div>
+                </section>
+
+            </section>
+
+            <!-- FOOTER -->
+            <footer class="footer">
+                <span>SMARTCV AI</span>
+                <span>CV ANALYSIS WORKSPACE</span>
+            </footer>
+
+        </div>
+    </main>
+</div>
+
+<!-- ========================================================= -->
+<!-- LOGOUT DIALOG -->
+<!-- ========================================================= -->
+<dialog id="logoutDialog" class="logout-dialog">
+    <div class="dialog-content">
+        <span class="eyebrow">XÁC NHẬN</span>
+
+        <h2>Đăng xuất khỏi tài khoản?</h2>
+
+        <p>
+            Phiên làm việc hiện tại sẽ kết thúc.
+            Bạn có chắc chắn muốn tiếp tục?
+        </p>
+
+        <p id="logoutError"
+           class="dialog-error"
+           hidden>
+        </p>
+
+        <div class="dialog-actions">
+            <button type="button"
+                    id="cancelLogoutButton"
+                    class="secondary-button">
+                Ở lại
+            </button>
+
+            <button type="button"
+                    id="confirmLogoutButton"
+                    class="primary-button">
+                Đăng xuất
+            </button>
+        </div>
+    </div>
+</dialog>
+
+<!-- ========================================================= -->
+<!-- SESSION EXPIRED DIALOG -->
+<!-- ========================================================= -->
+<dialog id="sessionExpiredDialog"
+        class="analysis-dialog session-expired-dialog">
+    <div class="dialog-content">
+        <span class="eyebrow">SESSION EXPIRED</span>
+
+        <h2>Phiên đăng nhập đã hết hạn</h2>
+
+        <p>
+            Bạn cần đăng nhập lại để tiếp tục sử dụng SmartCV AI.
+            Trạng thái xử lý trên máy chủ không được xác định
+            chỉ bằng việc phiên đăng nhập hết hạn.
+        </p>
+
+        <div class="dialog-actions">
+            <a href="/login.html"
+               class="primary-button link-button">
+                Đăng nhập lại
+            </a>
+        </div>
+    </div>
+</dialog>
+
+<!-- ========================================================= -->
+<!-- STOP WATCHING DIALOG -->
+<!-- ========================================================= -->
+<dialog id="stopWatchingDialog"
+        class="analysis-dialog">
+    <div class="dialog-content">
+        <span class="eyebrow">CONFIRM ACTION</span>
+
+        <h2>Dừng theo dõi phân tích?</h2>
+
+        <p>
+            Thao tác này chỉ dừng việc theo dõi trạng thái
+            trên giao diện hiện tại. Nó không hủy tác vụ
+            đang chạy trên máy chủ.
+        </p>
+
+        <div class="dialog-actions">
+            <button type="button"
+                    id="cancelStopWatchingButton"
+                    class="secondary-button">
+                Tiếp tục theo dõi
+            </button>
+
+            <button type="button"
+                    id="confirmStopWatchingButton"
+                    class="primary-button">
+                Dừng theo dõi
+            </button>
+        </div>
+    </div>
+</dialog>
+
+<!-- SHARED SCRIPTS -->
+<script src="/js/csrf.js"></script>
+<script src="/js/auth-common.js"></script>
+<script src="/js/auth-state.js"></script>
+
+<!-- PAGE SCRIPT -->
+<script src="/js/analysis.js"></script>
+
+</body>
+</html>

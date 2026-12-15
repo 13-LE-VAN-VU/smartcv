@@ -1,0 +1,43 @@
+# Application
+spring.application.name=smartcv-ai
+
+# Server
+server.port=8080
+
+# MariaDB Database
+spring.datasource.url=jdbc:mariadb://localhost:3306/smartcv_ai
+spring.datasource.username=root
+spring.datasource.password=
+spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
+
+# JPA / Hibernate
+spring.jpa.hibernate.ddl-auto=validate
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.format_sql=true
+spring.jpa.open-in-view=false
+
+# Disable SQL initialization
+spring.sql.init.mode=never
+
+logging.level.org.springframework.security=TRACE
+logging.level.org.springframework.security.web.csrf=DEBUG
+
+# CV upload and private file storage
+spring.servlet.multipart.max-file-size=10MB
+spring.servlet.multipart.max-request-size=11MB
+smartcv.cv.storage-directory=E:/NAM 3/DACS 4/smartcv-storage/cvs
+smartcv.cv.max-file-size-bytes=10485760
+
+
+# ==========================================
+# GOOGLE GEMINI API
+# ==========================================
+
+# Bat/tat Gemini
+smartcv.ai.gemini.enabled=${SMARTCV_AI_GEMINI_ENABLED:false}
+
+# API Key l?y t? bi?n môi tr??ng
+smartcv.ai.gemini.api-key=${GEMINI_API_KEY:}
+
+# Model Gemini s? d?ng
+smartcv.ai.gemini.model=${SMARTCV_AI_GEMINI_MODEL:gemini-3.6-flash}

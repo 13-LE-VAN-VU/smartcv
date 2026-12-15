@@ -1,0 +1,516 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Quản lý hồ sơ CV trên SmartCV AI.">
+    <title>Quản lý CV | SmartCV AI</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/cvs.css">
+</head>
+<body>
+<div class="dashboard">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <a href="/dashboard.html" class="brand">
+            <span class="brand-logo"></span>
+            <span>SmartCV</span>
+        </a>
+
+        <nav class="navigation" aria-label="Điều hướng chính">
+            <div class="sidebar-label">Không gian làm việc</div>
+
+            <a href="/dashboard.html" class="nav-item">
+                <span class="nav-icon">01</span>
+                <span>Tổng quan</span>
+            </a>
+
+            <a href="/cvs.html" class="nav-item active" aria-current="page">
+                <span class="nav-icon">02</span>
+                <span>Quản lý CV</span>
+            </a>
+
+            <button class="nav-item unavailable" type="button" disabled>
+                <span class="nav-icon">03</span>
+                <span>Phân tích CV – JD</span>
+                <small>Sắp có</small>
+            </button>
+
+            <button class="nav-item unavailable" type="button" disabled>
+                <span class="nav-icon">04</span>
+                <span>Lịch sử phân tích</span>
+                <small>Sắp có</small>
+            </button>
+
+            <div class="sidebar-label secondary-label">Cá nhân</div>
+
+            <button class="nav-item unavailable" type="button" disabled>
+                <span class="nav-icon">05</span>
+                <span>Thông tin tài khoản</span>
+                <small>Sắp có</small>
+            </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <span class="note-dot"></span>
+            <span>SMARTCV AI / VERSION 1.0</span>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content cv-main">
+
+        <!-- HEADER -->
+        <header class="topbar">
+            <div>
+                <span class="eyebrow">KHÔNG GIAN LÀM VIỆC</span>
+                <h1>Quản lý CV</h1>
+            </div>
+
+            <div class="topbar-user">
+                <div class="user-avatar" id="userAvatar">U</div>
+
+                <div class="user-summary">
+                    <strong id="headerUsername">Đang tải...</strong>
+                    <span id="headerRole">Đang xác thực</span>
+                </div>
+
+                <button type="button" id="logoutButton" class="logout-button">
+                    Đăng xuất
+                </button>
+            </div>
+        </header>
+
+        <!-- PAGE LOADING -->
+        <section id="pageLoading" class="cv-state-panel">
+            <div class="loading-mark"></div>
+            <p>Đang xác minh phiên đăng nhập...</p>
+        </section>
+
+        <!-- PAGE ERROR -->
+        <section id="pageError" class="cv-state-panel" hidden>
+            <h2>Không thể tải trang Quản lý CV</h2>
+            <p id="pageErrorMessage">
+                Đã xảy ra lỗi khi xác minh tài khoản.
+            </p>
+            <button type="button" id="retrySessionButton" class="primary-button">
+                Thử lại
+            </button>
+        </section>
+
+        <!-- CV CONTENT -->
+        <div id="cvContent" hidden>
+
+            <!-- ALERT -->
+            <section
+                    id="alertRegion"
+                    class="cv-alert-region"
+                    aria-live="polite">
+            </section>
+
+            <!-- BENTO GRID -->
+            <div class="cv-bento-grid">
+
+                <!-- UPLOAD CARD -->
+                <section class="cv-card upload-card">
+                    <div class="cv-section-top">
+                        <div>
+                            <span class="eyebrow">01 / HỒ SƠ CÁ NHÂN</span>
+                            <h2>Tải lên CV</h2>
+                        </div>
+
+                        <span class="cv-step-tag">PDF / MAX 10 MB</span>
+                    </div>
+
+                    <form id="uploadForm" novalidate>
+                        <input
+                                id="cvFileInput"
+                                type="file"
+                                accept="application/pdf,.pdf"
+                                hidden>
+
+                        <div
+                                id="dropZone"
+                                class="drop-zone"
+                                role="button"
+                                tabindex="0"
+                                aria-label="Chọn hoặc kéo thả tệp CV PDF">
+
+                            <div class="upload-symbol" aria-hidden="true">
+                                PDF
+                            </div>
+
+                            <h3>Kéo thả CV vào đây</h3>
+
+                            <p>
+                                Hoặc chọn tệp PDF từ thiết bị của bạn
+                            </p>
+
+                            <button
+                                    type="button"
+                                    id="chooseFileButton"
+                                    class="secondary-button">
+                                Chọn tệp PDF
+                            </button>
+
+                            <span class="drop-hint">
+                                Chỉ hỗ trợ PDF · Dung lượng tối đa 10 MB
+                            </span>
+                        </div>
+
+                        <!-- SELECTED FILE -->
+                        <div id="selectedFile" class="selected-file" hidden>
+                            <span class="selected-file-icon">PDF</span>
+
+                            <div class="selected-file-info">
+                                <strong id="selectedFileName"></strong>
+                                <span id="selectedFileSize"></span>
+                            </div>
+
+                            <button
+                                    type="button"
+                                    id="removeSelectedFile"
+                                    class="icon-button"
+                                    aria-label="Bỏ tệp đã chọn">
+                                ×
+                            </button>
+                        </div>
+
+                        <!-- UPLOAD ACTIONS -->
+                        <div class="upload-actions">
+                            <p id="uploadHint">
+                                Tệp CV được lưu trong tài khoản của bạn.
+                            </p>
+
+                            <button
+                                    type="submit"
+                                    id="uploadButton"
+                                    class="primary-button"
+                                    disabled>
+                                Tải CV lên
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- STATISTICS CARD -->
+                <section class="cv-card stats-card">
+                    <span class="eyebrow">
+                        02 / TRẠNG THÁI TRÍCH XUẤT
+                    </span>
+
+                    <div class="stats-total">
+                        <strong id="totalCvCount">—</strong>
+                        <span>CV đã tải lên</span>
+                    </div>
+
+                    <div class="stats-divider"></div>
+
+                    <div class="stats-breakdown">
+                        <div>
+                            <span class="stats-dot completed-dot"></span>
+                            <span>Hoàn tất</span>
+                            <strong id="completedCount">0</strong>
+                        </div>
+
+                        <div>
+                            <span class="stats-dot failed-dot"></span>
+                            <span>Thất bại</span>
+                            <strong id="failedCount">0</strong>
+                        </div>
+                    </div>
+
+                    <p class="stats-note">
+                        Trạng thái được cập nhật từ kết quả xử lý PDF của hệ thống.
+                    </p>
+                </section>
+
+                <!-- CV LIST CARD -->
+                <section class="cv-card list-card">
+                    <div class="cv-section-top list-heading">
+                        <div>
+                            <span class="eyebrow">03 / THƯ VIỆN HỒ SƠ</span>
+                            <h2>Danh sách CV</h2>
+                        </div>
+
+                        <button
+                                type="button"
+                                id="refreshButton"
+                                class="refresh-button">
+                            ↻ <span>Làm mới</span>
+                        </button>
+                    </div>
+
+                    <!-- SEARCH -->
+                    <div class="cv-list-tools">
+                        <label class="search-box">
+                            <span aria-hidden="true">⌕</span>
+
+                            <input
+                                    type="search"
+                                    id="cvSearchInput"
+                                    placeholder="Tìm theo tên tệp..."
+                                    autocomplete="off">
+                        </label>
+
+                        <span id="listCountLabel" class="list-count">
+                            0 hồ sơ
+                        </span>
+                    </div>
+
+                    <!-- LIST LOADING -->
+                    <div id="listLoading" class="list-loading" hidden>
+                        <div class="loading-mark"></div>
+                        <span>Đang tải danh sách CV...</span>
+                    </div>
+
+                    <!-- CV LIST -->
+                    <div
+                            id="cvList"
+                            class="cv-list"
+                            aria-live="polite">
+                    </div>
+
+                    <!-- EMPTY STATE -->
+                    <div id="emptyState" class="empty-state" hidden>
+                        <div class="empty-document" aria-hidden="true">
+                            PDF
+                        </div>
+
+                        <h3>Chưa có CV nào</h3>
+
+                        <p>
+                            Tải lên CV PDF đầu tiên để lưu trữ và sử dụng
+                            trong các lần phân tích sau.
+                        </p>
+
+                        <button
+                                type="button"
+                                id="emptyChooseButton"
+                                class="secondary-button">
+                            Chọn CV PDF
+                        </button>
+                    </div>
+
+                    <!-- NO SEARCH RESULTS -->
+                    <div
+                            id="noSearchResults"
+                            class="empty-state compact-empty"
+                            hidden>
+
+                        <h3>Không tìm thấy CV phù hợp</h3>
+                        <p>Thử thay đổi từ khóa tìm kiếm.</p>
+                    </div>
+
+                    <!-- LIST ERROR -->
+                    <div id="listError" class="list-error" hidden>
+                        <strong>Không thể tải danh sách CV</strong>
+
+                        <p id="listErrorMessage"></p>
+
+                        <button
+                                type="button"
+                                id="retryListButton"
+                                class="secondary-button">
+                            Thử tải lại
+                        </button>
+                    </div>
+                </section>
+
+                <!-- DETAIL CARD -->
+                <aside class="cv-card detail-card">
+                    <div class="detail-heading">
+                        <span class="eyebrow">04 / CHI TIẾT HỒ SƠ</span>
+                        <span class="detail-indicator">CV DETAIL</span>
+                    </div>
+
+                    <!-- NO CV SELECTED -->
+                    <div id="detailPlaceholder" class="detail-placeholder">
+                        <div class="detail-placeholder-icon">＋</div>
+
+                        <h3>Chưa chọn CV</h3>
+
+                        <p>
+                            Chọn một hồ sơ trong danh sách để xem thông tin
+                            và thao tác.
+                        </p>
+                    </div>
+
+                    <!-- CV DETAIL -->
+                    <div id="detailContent" hidden>
+                        <div class="detail-file-icon">PDF</div>
+
+                        <h3 id="detailFileName" class="detail-file-name"></h3>
+
+                        <div id="detailStatus" class="status-chip"></div>
+
+                        <!-- METADATA -->
+                        <dl class="detail-metadata">
+                            <div>
+                                <dt>Định dạng</dt>
+                                <dd>PDF</dd>
+                            </div>
+
+                            <div>
+                                <dt>Dung lượng</dt>
+                                <dd id="detailFileSize">—</dd>
+                            </div>
+
+                            <div>
+                                <dt>Số trang</dt>
+                                <dd id="detailPageCount">—</dd>
+                            </div>
+
+                            <div>
+                                <dt>Ngày tải lên</dt>
+                                <dd id="detailUploadedAt">—</dd>
+                            </div>
+
+                            <div>
+                                <dt>Mã CV</dt>
+                                <dd id="detailCvId" class="mono-value">—</dd>
+                            </div>
+                        </dl>
+
+                        <!-- EXTRACTION ERROR -->
+                        <div
+                                id="detailExtractionError"
+                                class="detail-extraction-error"
+                                hidden>
+
+                            <strong>Không thể trích xuất nội dung</strong>
+
+                            <p id="detailExtractionErrorText"></p>
+                        </div>
+
+                        <!-- ACTIONS -->
+                        <div class="detail-actions">
+                            <button
+                                    type="button"
+                                    id="downloadButton"
+                                    class="primary-button">
+                                Tải xuống PDF
+                            </button>
+
+                            <button
+                                    type="button"
+                                    id="deleteButton"
+                                    class="delete-button">
+                                Xóa CV
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+
+            <!-- FOOTER -->
+            <footer class="footer cv-footer">
+                <span>SMARTCV AI</span>
+                <span>CV MANAGEMENT WORKSPACE</span>
+            </footer>
+        </div>
+    </main>
+</div>
+
+<!-- LOGOUT DIALOG -->
+<dialog id="logoutDialog" class="logout-dialog">
+    <div class="dialog-content">
+        <span class="eyebrow">XÁC NHẬN</span>
+
+        <h2>Đăng xuất khỏi tài khoản?</h2>
+
+        <p>
+            Phiên làm việc hiện tại sẽ kết thúc.
+            Bạn có chắc chắn muốn tiếp tục?
+        </p>
+
+        <p id="logoutError" class="dialog-error" hidden></p>
+
+        <div class="dialog-actions">
+            <button
+                    type="button"
+                    id="cancelLogoutButton"
+                    class="secondary-button">
+                Ở lại
+            </button>
+
+            <button
+                    type="button"
+                    id="confirmLogoutButton"
+                    class="primary-button">
+                Đăng xuất
+            </button>
+        </div>
+    </div>
+</dialog>
+
+<!-- DELETE DIALOG -->
+<dialog id="deleteDialog" class="cv-confirm-dialog">
+    <div class="dialog-content">
+        <span class="eyebrow">XÁC NHẬN XÓA</span>
+
+        <h2>Xóa hồ sơ CV?</h2>
+
+        <p>
+            Hồ sơ <strong id="deleteFileName"></strong>
+            sẽ bị xóa khỏi tài khoản.
+            Thao tác này không thể hoàn tác.
+        </p>
+
+        <p id="deleteError" class="dialog-error" hidden></p>
+
+        <div class="dialog-actions">
+            <button
+                    type="button"
+                    id="cancelDeleteButton"
+                    class="secondary-button">
+                Giữ lại
+            </button>
+
+            <button
+                    type="button"
+                    id="confirmDeleteButton"
+                    class="primary-button danger-confirm">
+                Xóa CV
+            </button>
+        </div>
+    </div>
+</dialog>
+
+<!-- SESSION EXPIRED DIALOG -->
+<dialog id="sessionDialog" class="cv-confirm-dialog session-dialog">
+    <div class="dialog-content">
+        <span class="eyebrow">PHIÊN ĐĂNG NHẬP</span>
+
+        <h2>Phiên làm việc đã hết hạn</h2>
+
+        <p>
+            Vui lòng đăng nhập lại để tiếp tục quản lý hồ sơ CV.
+        </p>
+
+        <div class="dialog-actions">
+            <button
+                    type="button"
+                    id="sessionLoginButton"
+                    class="primary-button">
+                Đăng nhập lại
+            </button>
+        </div>
+    </div>
+</dialog>
+
+<!-- JAVASCRIPT -->
+<script src="/js/csrf.js"></script>
+<script src="/js/auth-common.js"></script>
+<script src="/js/auth-state.js"></script>
+<script src="/js/cvs.js"></script>
+
+</body>
+</html>

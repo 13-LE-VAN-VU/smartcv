@@ -1,0 +1,279 @@
+package com.smartcv.analysis.pipeline.handler;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcv.ai.provider.AiProvider;
+import com.smartcv.persistence.entity.analysis.Analysis;
+import com.smartcv.persistence.entity.analysis.AnalysisSkill;
+import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
+import com.smartcv.persistence.entity.analysis.CvSnapshot;
+import com.smartcv.persistence.entity.analysis.SkillContext;
+import com.smartcv.persistence.entity.analysis.SkillMatchStatus;
+import com.smartcv.persistence.entity.cv.CvExtractionStatus;
+import com.smartcv.persistence.repository.analysis.AnalysisRepository;
+import com.smartcv.persistence.repository.analysis.AnalysisSkillRepository;
+import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class ContextClassificationTaskHandlerTest {
+
+    @Mock private AnalysisRepository analysisRepository;
+    @Mock private CvSnapshotRepository cvSnapshotRepository;
+    @Mock private AnalysisSkillRepository analysisSkillRepository;
+    @Mock private AiProvider aiProvider;
+    @Mock private Analysis analysis;
+    @Mock private CvSnapshot cvSnapshot;
+    @Mock private AnalysisSkill matchedSkill;
+    @Mock private AnalysisSkill relatedSkill;
+    @Mock private AnalysisSkill missingSkill;
+
+    private ContextClassificationTaskHandler handler;
+
+    @BeforeEach
+    void setUp() {
+        handler = new ContextClassificationTaskHandler(
+                analysisRepository,
+                cvSnapshotRepository,
+                analysisSkillRepository,
+                aiProvider,
+                new ObjectMapper()
+        );
+    }
+
+    private void stubValidScenario() {
+        when(analysisRepository.findById(1L)).thenReturn(Optional.of(analysis));
+        when(cvSnapshotRepository.findByAnalysis_Id(1L)).thenReturn(Optional.of(cvSnapshot));
+        when(cvSnapshot.getExtractionStatus()).thenReturn(CvExtractionStatus.COMPLETED);
+        when(cvSnapshot.getExtractedText()).thenReturn(
+                "Built a REST API using Java and Spring Boot in a university project.");
+        when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
+                .thenReturn(List.of(matchedSkill, relatedSkill, missingSkill));
+
+        when(matchedSkill.getId()).thenReturn(11L);
+        when(matchedSkill.getSkillNameSnapshot()).thenReturn("Java");
+        when(matchedSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MATCHED);
+        when(matchedSkill.getEvidenceText()).thenReturn("Built a REST API using Java");
+
+        when(relatedSkill.getId()).thenReturn(12L);
+        when(relatedSkill.getSkillNameSnapshot()).thenReturn("Spring Boot");
+        when(relatedSkill.getMatchStatus()).thenReturn(SkillMatchStatus.RELATED);
+        when(relatedSkill.getEvidenceText()).thenReturn("and Spring Boot in a university project.");
+        when(relatedSkill.getRelatedSkillName()).thenReturn("Spring Boot");
+        when(relatedSkill.getRelationReason()).thenReturn("The CV shows Spring Boot, which is related to the requested framework skill.");
+
+        when(missingSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MISSING);
+        when(missingSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
+    }
+
+    @Test
+    void shouldReturnCorrectTaskType() {
+        assertEquals(AnalysisTaskType.CONTEXT_CLASSIFICATION, handler.getTaskType());
+    }
+
+    @Test
+    void shouldClassifyMatchedAndRelatedSkillsButNotMissingSkills() {
+        stubValidScenario();
+        when(matchedSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
+        when(relatedSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
+        when(aiProvider.generateText(any())).thenReturn("""
+                {
+                  "classifications": [
+                    {"analysisSkillId": 11, "context": "USED", "reason": "The evidence describes building an API using Java."},
+                    {"analysisSkillId": 12, "context": "USED", "reason": "The evidence describes using Spring Boot in a project."},
+                    {"analysisSkillId": 13, "context": "USED", "reason": "Invalid because this skill has no CV evidence."}
+                  ]
+                }
+                """);
+
+        handler.execute(1L);
+
+        verify(matchedSkill).updateContext(SkillContext.USED);
+        verify(relatedSkill).updateContext(SkillContext.USED);
+        verify(missingSkill, never()).updateContext(any());
+        verify(analysisSkillRepository).saveAll(List.of(matchedSkill, relatedSkill));
+        verify(aiProvider).generateText(contains("Spring Boot"));
+    }
+
+
+    @Test
+    void shouldClassifyRelatedSkillAsMentionedWhenEvidenceOnlyListsIt() {
+        stubValidScenario();
+        when(matchedSkill.getContext()).thenReturn(SkillContext.USED);
+        when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
+        when(aiProvider.generateText(any())).thenReturn("""
+                {"classifications":[
+                  {"analysisSkillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
+                  {"analysisSkillId":12,"context":"MENTIONED","reason":"The evidence only mentions Spring Boot without describing its use."}
+                ]}
+                """);
+
+        handler.execute(1L);
+
+        verify(relatedSkill).updateContext(SkillContext.MENTIONED);
+    }
+
+    @Test
+    void shouldClassifyRelatedSkillAsLearningWhenEvidenceDescribesLearning() {
+        stubValidScenario();
+        when(matchedSkill.getContext()).thenReturn(SkillContext.USED);
+        when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
+        when(aiProvider.generateText(any())).thenReturn("""
+                {"classifications":[
+                  {"analysisSkillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
+                  {"analysisSkillId":12,"context":"LEARNING","reason":"The evidence explicitly says the candidate is learning Spring Boot."}
+                ]}
+                """);
+
+        handler.execute(1L);
+
+        verify(relatedSkill).updateContext(SkillContext.LEARNING);
+    }
+
+    @Test
+    void shouldKeepRelatedSkillUnknownWhenEvidenceDoesNotShowUsage() {
+        stubValidScenario();
+        when(matchedSkill.getContext()).thenReturn(SkillContext.USED);
+        when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
+        when(aiProvider.generateText(any())).thenReturn("""
+                {"classifications":[
+                  {"analysisSkillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
+                  {"analysisSkillId":12,"context":"UNKNOWN","reason":"The evidence does not provide enough detail to determine usage."}
+                ]}
+                """);
+
+        handler.execute(1L);
+
+        verify(relatedSkill).updateContext(SkillContext.UNKNOWN);
+    }
+
+    @Test
+    void shouldGiveAiTheSemanticRelationReasonForRelatedSkill() {
+        stubValidScenario();
+        when(matchedSkill.getContext()).thenReturn(SkillContext.USED);
+        when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
+        when(aiProvider.generateText(any())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(0);
+            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("relationReason"));
+            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("The CV shows Spring Boot"));
+            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("không mặc định RELATED là USED"));
+            return """
+                    {"classifications":[
+                      {"analysisSkillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
+                      {"analysisSkillId":12,"context":"USED","reason":"The evidence describes using Spring Boot in a project."}
+                    ]}
+                    """;
+        });
+
+        handler.execute(1L);
+    }
+
+    @Test
+    void shouldKeepMissingSkillUnknownEvenWhenItHasPreviousContext() {
+        when(analysisRepository.findById(1L)).thenReturn(Optional.of(analysis));
+        when(cvSnapshotRepository.findByAnalysis_Id(1L)).thenReturn(Optional.of(cvSnapshot));
+        when(cvSnapshot.getExtractionStatus()).thenReturn(CvExtractionStatus.COMPLETED);
+        when(cvSnapshot.getExtractedText()).thenReturn("Some CV text.");
+        when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
+                .thenReturn(List.of(missingSkill));
+        when(missingSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MISSING);
+        when(missingSkill.getContext()).thenReturn(SkillContext.USED);
+
+        handler.execute(1L);
+
+        verify(missingSkill).updateContext(SkillContext.UNKNOWN);
+        verify(analysisSkillRepository).saveAll(List.of(missingSkill));
+        verifyNoInteractions(aiProvider);
+    }
+
+    @Test
+    void shouldNotCallAiWhenEvidenceIsNotPresentInCvSnapshot() {
+        when(analysisRepository.findById(1L)).thenReturn(Optional.of(analysis));
+        when(cvSnapshotRepository.findByAnalysis_Id(1L)).thenReturn(Optional.of(cvSnapshot));
+        when(cvSnapshot.getExtractionStatus()).thenReturn(CvExtractionStatus.COMPLETED);
+        when(cvSnapshot.getExtractedText()).thenReturn("CV does not contain this evidence.");
+        when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
+                .thenReturn(List.of(matchedSkill));
+        when(matchedSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MATCHED);
+        when(matchedSkill.getEvidenceText()).thenReturn("Evidence absent from source CV");
+        when(matchedSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
+
+        handler.execute(1L);
+
+        verifyNoInteractions(aiProvider);
+        verify(analysisSkillRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldIgnoreAiProposalForSkillOutsideCurrentAnalysis() {
+        stubValidScenario();
+        when(matchedSkill.getContext()).thenReturn(SkillContext.USED);
+        when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
+        when(aiProvider.generateText(any())).thenReturn("""
+                {"classifications":[
+                  {"analysisSkillId":11,"context":"USED","reason":"The evidence describes using Java."},
+                  {"analysisSkillId":12,"context":"USED","reason":"The evidence describes using Spring Boot."},
+                  {"analysisSkillId":999,"context":"USED","reason":"This ID is not part of this analysis."}
+                ]}
+                """);
+
+        handler.execute(1L);
+
+        verify(matchedSkill, never()).updateContext(any());
+        verify(relatedSkill, never()).updateContext(any());
+        verify(analysisSkillRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldFailWhenAiReturnsOnlyPartialClassifications() {
+        stubValidScenario();
+        when(aiProvider.generateText(any())).thenReturn("""
+                {"classifications":[
+                  {"analysisSkillId":11,"context":"USED","reason":"The evidence describes using Java."}
+                ]}
+                """);
+
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> handler.execute(1L)
+        );
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                exception.getMessage().contains("12")
+        );
+        verify(matchedSkill, never()).updateContext(any());
+        verify(relatedSkill, never()).updateContext(any());
+        verify(analysisSkillRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldFailWhenGeminiReturnsInvalidJson() {
+        stubValidScenario();
+        when(aiProvider.generateText(any())).thenReturn("not-json");
+
+        assertThrows(IllegalStateException.class, () -> handler.execute(1L));
+
+        verify(analysisSkillRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldRejectInvalidAnalysisId() {
+        assertThrows(IllegalArgumentException.class, () -> handler.execute(0L));
+        verifyNoInteractions(analysisRepository, cvSnapshotRepository, aiProvider);
+    }
+}

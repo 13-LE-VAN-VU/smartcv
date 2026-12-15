@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Đăng ký tài khoản SmartCV AI để phân tích và tối ưu CV.">
+
+    <title>Đăng ký | SmartCV AI</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          rel="stylesheet">
+
+    <!-- Authentication CSS -->
+    <link rel="stylesheet" href="/css/auth.css">
+</head>
+
+<body>
+
+<main class="pg">
+    <div class="bento">
+
+        <!-- =====================================
+             1. HERO SECTION
+        ====================================== -->
+        <section class="t1">
+
+            <div class="wm">
+                <span class="lg"></span>
+                <span>SmartCV AI</span>
+            </div>
+
+            <h2 class="hero">
+                Đo độ khớp giữa CV và JD,
+                rồi chỉ ra
+                <em>chỗ cần sửa</em>
+            </h2>
+
+        </section>
+
+
+        <!-- =====================================
+             2. MATCH SCORE CARD
+        ====================================== -->
+        <section class="t t2">
+
+            <span class="lb">CV MATCH SCORE</span>
+
+            <svg viewBox="0 0 240 150"
+                 xmlns="http://www.w3.org/2000/svg"
+                 role="img"
+                 aria-label="Biểu đồ điểm tương thích minh họa 78 phần trăm">
+
+                <path d="M 30 125 A 90 90 0 0 1 210 125"
+                      fill="none"
+                      stroke="#34463E"
+                      stroke-width="15"
+                      stroke-linecap="round"/>
+
+                <path d="M 30 125 A 90 90 0 0 1 191 71"
+                      fill="none"
+                      stroke="#E8491D"
+                      stroke-width="15"
+                      stroke-linecap="round"/>
+
+                <circle cx="120" cy="125" r="5" fill="#FFC9B8"/>
+
+            </svg>
+
+            <div class="big">
+                78<span>/ 100</span>
+            </div>
+
+            <p class="dn">
+                Điểm số minh họa cho giao diện
+            </p>
+
+        </section>
+
+
+        <!-- =====================================
+             3. CV ILLUSTRATION
+        ====================================== -->
+        <section class="t t3">
+
+            <span class="lb">CV ANALYSIS</span>
+
+            <span class="stk">CV detected</span>
+
+            <div class="cvh">
+
+                <div class="av"></div>
+
+                <div>
+                    <span class="bar" style="width: 65%"></span>
+                    <span class="bar" style="width: 40%"></span>
+                </div>
+
+            </div>
+
+            <span class="bar" style="width: 90%; margin-top: 22px;"></span>
+            <span class="bar" style="width: 75%; margin-top: 9px;"></span>
+            <span class="bar hit" style="width: 85%; margin-top: 9px;"></span>
+
+            <div class="ln">
+                <span class="bar hit" style="width: 58%"></span>
+                <em>Matched</em>
+            </div>
+
+            <div class="ln">
+                <span class="bar miss" style="width: 58%"></span>
+                <em class="mi">Missing</em>
+            </div>
+
+            <span class="bar" style="width: 72%; margin-top: 18px;"></span>
+            <span class="bar" style="width: 48%; margin-top: 9px;"></span>
+
+        </section>
+
+
+        <!-- =====================================
+             4. JD KEYWORDS
+        ====================================== -->
+        <section class="t t4">
+
+            <span class="lb">JOB DESCRIPTION KEYWORDS</span>
+
+            <div class="chips">
+
+                <span class="chip">React</span>
+                <span class="chip">REST API</span>
+                <span class="chip">Git</span>
+                <span class="chip">Responsive</span>
+
+                <span class="chip no">Docker</span>
+                <span class="chip no">CI/CD</span>
+
+            </div>
+
+            <p class="cnt">
+                <strong>14/18</strong> keywords matched
+            </p>
+
+        </section>
+
+
+        <!-- =====================================
+             5. REGISTER FORM
+        ====================================== -->
+        <section class="t form">
+
+            <!-- Login / Register navigation -->
+            <nav class="seg" aria-label="Authentication navigation">
+
+                <a href="/login.html">
+                    Đăng nhập
+                </a>
+
+                <a href="/register.html"
+                   class="on"
+                   aria-current="page">
+                    Đăng ký
+                </a>
+
+            </nav>
+
+
+            <!-- Heading -->
+            <h1>Tạo tài khoản</h1>
+
+            <p class="sub">
+                Bắt đầu phân tích CV và tìm kiếm cơ hội
+                nghề nghiệp phù hợp với bạn.
+            </p>
+
+
+            <!-- Register form -->
+            <form id="registerForm" novalidate>
+
+                <!-- General error / success message -->
+                <div id="registerMessage"
+                     class="msg"
+                     role="status"
+                     aria-live="polite"></div>
+
+
+                <!-- Full Name -->
+                <div class="f">
+
+                    <label for="fullName">
+                        Họ và tên
+                    </label>
+
+                    <input
+                            type="text"
+                            id="fullName"
+                            name="fullName"
+                            placeholder="Nhập họ và tên của bạn"
+                            autocomplete="name"
+                            required
+                    >
+
+                    <p id="fullNameError"
+                       class="err"
+                       aria-live="polite"></p>
+
+                </div>
+
+
+                <!-- Email -->
+                <div class="f">
+
+                    <label for="email">
+                        Email
+                    </label>
+
+                    <input
+                            type="email"
+                            id="email"
+                            name="email"
+                            placeholder="example@email.com"
+                            autocomplete="email"
+                            required
+                    >
+
+                    <p id="emailError"
+                       class="err"
+                       aria-live="polite"></p>
+
+                </div>
+
+
+                <!-- Password -->
+                <div class="f">
+
+                    <label for="password">
+                        Mật khẩu
+                    </label>
+
+                    <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Tối thiểu 8 ký tự"
+                            autocomplete="new-password"
+                            required
+                    >
+
+                    <button
+                            type="button"
+                            class="show"
+                            id="togglePassword"
+                            aria-label="Hiện mật khẩu"
+                            aria-pressed="false"
+                    >
+                        Hiện
+                    </button>
+
+                    <p id="passwordError"
+                       class="err"
+                       aria-live="polite"></p>
+
+                </div>
+
+
+                <!-- Terms and Privacy -->
+                <div class="row">
+
+                    <label class="chk">
+
+                        <input
+                                type="checkbox"
+                                id="agreeTerms"
+                                name="agreeTerms"
+                                required
+                        >
+
+                        <span>
+                            Tôi đồng ý với
+                            <a href="#" id="termsLink">Điều khoản sử dụng</a>
+                            và
+                            <a href="#" id="privacyLink">Chính sách bảo mật</a>.
+                        </span>
+
+                    </label>
+
+                </div>
+
+                <p id="termsError"
+                   class="err"
+                   aria-live="polite"></p>
+
+
+                <!-- Submit button -->
+                <button
+                        type="submit"
+                        class="btn"
+                        id="registerButton"
+                >
+
+                    <span>Tạo tài khoản</span>
+
+                    <i aria-hidden="true">
+                        <svg
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                xmlns="http://www.w3.org/2000/svg"
+                        >
+                            <path
+                                    d="M5 12H19M19 12L12 5M19 12L12 19"
+                                    stroke="white"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                            />
+                        </svg>
+                    </i>
+
+                </button>
+
+            </form>
+
+
+            <!-- Social registration -->
+            <div class="or">
+                Hoặc đăng ký với
+            </div>
+
+            <div class="soc">
+
+                <button type="button" id="googleRegister">
+                    Google
+                </button>
+
+                <button type="button" id="appleRegister">
+                    Apple
+                </button>
+
+            </div>
+
+        </section>
+
+    </div>
+</main>
+
+<script src="/js/csrf.js"></script>
+<script src="/js/auth-common.js"></script>
+<script src="/js/auth-state.js"></script>
+<script src="/js/register.js"></script>
+
+</body>
+</html>

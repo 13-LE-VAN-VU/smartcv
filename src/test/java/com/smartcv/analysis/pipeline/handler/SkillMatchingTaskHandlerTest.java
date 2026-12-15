@@ -1,0 +1,566 @@
+package com.smartcv.analysis.pipeline.handler;
+
+import com.smartcv.persistence.entity.analysis.Analysis;
+import com.smartcv.persistence.entity.analysis.AnalysisSkill;
+import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
+import com.smartcv.persistence.entity.analysis.CvSnapshot;
+import com.smartcv.persistence.entity.analysis.JdSnapshot;
+import com.smartcv.persistence.entity.analysis.SkillMatchStatus;
+import com.smartcv.persistence.entity.analysis.SkillRequirement;
+import com.smartcv.persistence.entity.cv.CvExtractionStatus;
+import com.smartcv.persistence.entity.skill.Skill;
+import com.smartcv.persistence.entity.skill.SkillStatus;
+import com.smartcv.persistence.entity.skill.SkillSynonym;
+import com.smartcv.persistence.entity.skill.SkillType;
+import com.smartcv.persistence.repository.analysis.AnalysisRepository;
+import com.smartcv.persistence.repository.analysis.AnalysisSkillRepository;
+import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
+import com.smartcv.persistence.repository.analysis.JdSnapshotRepository;
+import com.smartcv.persistence.repository.skill.SkillRepository;
+import com.smartcv.persistence.repository.skill.SkillSynonymRepository;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.StreamSupport;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class SkillMatchingTaskHandlerTest {
+
+    @Mock
+    private AnalysisRepository analysisRepository;
+
+    @Mock
+    private CvSnapshotRepository cvSnapshotRepository;
+
+    @Mock
+    private JdSnapshotRepository jdSnapshotRepository;
+
+    @Mock
+    private SkillRepository skillRepository;
+
+    @Mock
+    private SkillSynonymRepository skillSynonymRepository;
+
+    @Mock
+    private AnalysisSkillRepository analysisSkillRepository;
+
+    @Mock
+    private Analysis analysis;
+
+    @Mock
+    private CvSnapshot cvSnapshot;
+
+    @Mock
+    private JdSnapshot jdSnapshot;
+
+    private SkillMatchingTaskHandler handler;
+
+    @BeforeEach
+    void setUp() {
+
+        handler = new SkillMatchingTaskHandler(
+                analysisRepository,
+                cvSnapshotRepository,
+                jdSnapshotRepository,
+                skillRepository,
+                skillSynonymRepository,
+                analysisSkillRepository
+        );
+
+        // Cấu hình mặc định dùng chung.
+        // Một số test không sử dụng tất cả các mock này.
+
+        lenient().when(analysis.getId())
+                .thenReturn(1L);
+
+        lenient().when(analysisRepository.findById(1L))
+                .thenReturn(Optional.of(analysis));
+
+        lenient().when(cvSnapshotRepository.findByAnalysis_Id(1L))
+                .thenReturn(Optional.of(cvSnapshot));
+
+        lenient().when(jdSnapshotRepository.findByAnalysis_Id(1L))
+                .thenReturn(Optional.of(jdSnapshot));
+
+        lenient().when(cvSnapshot.getExtractionStatus())
+                .thenReturn(CvExtractionStatus.COMPLETED);
+
+        lenient().when(cvSnapshot.getExtractedText())
+                .thenReturn("Experienced with Java.");
+
+        lenient().when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: Java.");
+
+        lenient().when(skillSynonymRepository.findAll())
+                .thenReturn(List.of());
+    }
+
+    @Test
+    void shouldReturnCorrectTaskType() {
+
+        assertEquals(
+                AnalysisTaskType.SKILL_MATCHING,
+                handler.getTaskType()
+        );
+    }
+
+    @Test
+    void shouldCreateMatchedSkillWhenSkillExistsInCv() {
+
+        Skill skill = createSkill(10L, "Java");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(
+                SkillMatchStatus.MATCHED,
+                result.getMatchStatus()
+        );
+
+        assertEquals(
+                SkillRequirement.REQUIRED,
+                result.getRequirement()
+        );
+
+        assertNotNull(result.getEvidenceText());
+
+        assertEquals(
+                "CV",
+                result.getEvidenceLocation()
+        );
+    }
+
+    @Test
+    void shouldCreateMissingSkillWhenSkillDoesNotExistInCv() {
+
+        Skill skill = createSkill(10L, "Java");
+
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Experienced with JavaScript.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(
+                SkillMatchStatus.MISSING,
+                result.getMatchStatus()
+        );
+
+        assertNull(result.getEvidenceText());
+
+        assertNull(result.getEvidenceLocation());
+    }
+
+    @Test
+    void shouldNotMatchJavaInsideJavaScript() {
+
+        Skill skill = createSkill(10L, "Java");
+
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Experienced with JavaScript development.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(
+                SkillMatchStatus.MISSING,
+                result.getMatchStatus()
+        );
+    }
+
+    @Test
+    void shouldNotMatchJavaWhenJdOnlyMentionsJavaSe() {
+
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: Java SE.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        handler.execute(1L);
+
+        verify(analysisSkillRepository, never())
+                .saveAll(any());
+    }
+
+    @Test
+    void shouldIgnoreVersionControlSynonymOfGit() {
+
+        Skill git = createSkill(30L, "Git");
+
+        SkillSynonym synonym = mock(SkillSynonym.class);
+
+        when(synonym.getSkill()).thenReturn(git);
+
+        when(synonym.getSynonym())
+                .thenReturn("Version Control");
+
+        when(skillSynonymRepository.findAll())
+                .thenReturn(List.of(synonym));
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: Version Control.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(git));
+
+        handler.execute(1L);
+
+        verify(analysisSkillRepository, never())
+                .saveAll(any());
+    }
+
+    @Test
+    void shouldMatchSkillUsingValidSynonym() {
+
+        Skill javascript = createSkill(20L, "JavaScript");
+
+        SkillSynonym synonym = mock(SkillSynonym.class);
+
+        when(synonym.getSkill()).thenReturn(javascript);
+
+        when(synonym.getSynonym()).thenReturn("JS");
+
+        when(skillSynonymRepository.findAll())
+                .thenReturn(List.of(synonym));
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: JS.");
+
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Developed applications using JS.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(javascript));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(
+                SkillMatchStatus.MATCHED,
+                result.getMatchStatus()
+        );
+    }
+
+    @Test
+    void shouldClassifyPreferredSkill() {
+
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Nice to have Java.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(
+                SkillRequirement.PREFERRED,
+                result.getRequirement()
+        );
+    }
+
+    @Test
+    void shouldMatchHyphenatedSkillAndInheritRequiredHeadingAcrossBlankLine() {
+
+        Skill skill = createSkill(10L, "Spring Boot");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required Skills:\n\n- Spring-Boot");
+
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Built an API using Spring-Boot.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+        assertEquals(SkillRequirement.REQUIRED, result.getRequirement());
+    }
+
+
+    @Test
+    void shouldInheritRequirementsHeadingAcrossMultipleBullets() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent()).thenReturn("""
+                ## Requirements
+                - Knowledge of SQL.
+                - Familiarity with Java 17 or later.
+                - Experience with Spring Boot.
+                """);
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.REQUIRED, result.getRequirement());
+    }
+
+    @Test
+    void shouldInheritPreferredQualificationsHeadingAcrossMultipleBullets() {
+        Skill skill = createSkill(10L, "AWS");
+
+        when(jdSnapshot.getJdContent()).thenReturn("""
+                ## Preferred Qualifications
+                - Knowledge of Microservices.
+                - Familiarity with CI/CD and AWS.
+                - Understanding of Agile/Scrum.
+                """);
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.PREFERRED, result.getRequirement());
+    }
+
+    @Test
+    void shouldClassifyIsAnAdvantageAsPreferred() {
+        Skill skill = createSkill(10L, "Docker");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Familiarity with Docker and Spring Security is an advantage.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.PREFERRED, result.getRequirement());
+    }
+
+    @Test
+    void shouldNotInferRequirementFromGenericQualificationsHeading() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent()).thenReturn("""
+                ## Qualifications
+                - Experience with Java.
+                """);
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.UNKNOWN, result.getRequirement());
+    }
+
+    @Test
+    void shouldNotMatchJavaWhenJdUsesHyphenatedJavaEdition() {
+
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: Java-SE.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        handler.execute(1L);
+
+        verify(analysisSkillRepository, never())
+                .saveAll(any());
+    }
+
+    @Test
+    void shouldPrioritizeRequiredOverPreferred() {
+
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Nice to have Java. Required: Java.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(
+                SkillRequirement.REQUIRED,
+                result.getRequirement()
+        );
+    }
+
+    @Test
+    void shouldUseUnknownWhenRequirementIsNotSpecified() {
+
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Experience with Java is expected.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(
+                SkillRequirement.UNKNOWN,
+                result.getRequirement()
+        );
+    }
+
+    @Test
+    void shouldNotCreateAnalysisSkillWhenNoSkillAppearsInJd() {
+
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Experience with Python is expected.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        handler.execute(1L);
+
+        verify(analysisSkillRepository, never())
+                .saveAll(any());
+    }
+
+    @Test
+    void shouldThrowExceptionWhenCvExtractionFailed() {
+
+        when(cvSnapshot.getExtractionStatus())
+                .thenReturn(CvExtractionStatus.FAILED);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> handler.execute(1L)
+        );
+
+        verify(skillRepository, never())
+                .findAllByStatusOrderByNameAsc(any());
+
+        verify(analysisSkillRepository, never())
+                .saveAll(any());
+    }
+
+    @Test
+    void shouldThrowExceptionWhenAnalysisDoesNotExist() {
+
+        when(analysisRepository.findById(1L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> handler.execute(1L)
+        );
+
+        verify(cvSnapshotRepository, never())
+                .findByAnalysis_Id(any());
+
+        verify(jdSnapshotRepository, never())
+                .findByAnalysis_Id(any());
+    }
+
+    @Test
+    void shouldRejectInvalidAnalysisId() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> handler.execute(0L)
+        );
+
+        verifyNoInteractions(
+                analysisRepository,
+                cvSnapshotRepository,
+                jdSnapshotRepository,
+                skillRepository,
+                skillSynonymRepository,
+                analysisSkillRepository
+        );
+    }
+
+    /**
+     * Tạo Skill mock.
+     *
+     * Phải cấu hình getType() vì constructor AnalysisSkill
+     * yêu cầu SkillType không được null.
+     */
+    private Skill createSkill(Long id, String name) {
+
+        Skill skill = mock(Skill.class);
+
+        lenient().when(skill.getId())
+                .thenReturn(id);
+
+        lenient().when(skill.getName())
+                .thenReturn(name);
+
+        lenient().when(skill.getType())
+                .thenReturn(SkillType.HARD);
+
+        lenient().when(
+                analysisSkillRepository.findByAnalysis_IdAndSkill_Id(
+                        1L,
+                        id
+                )
+        ).thenReturn(Optional.empty());
+
+        return skill;
+    }
+
+    /**
+     * Chạy Handler và lấy AnalysisSkill được lưu.
+     */
+    private AnalysisSkill executeAndGetSingleResult() {
+
+        handler.execute(1L);
+
+        ArgumentCaptor<Iterable<AnalysisSkill>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+
+        verify(analysisSkillRepository)
+                .saveAll(captor.capture());
+
+        return StreamSupport.stream(
+                        captor.getValue().spliterator(),
+                        false
+                )
+                .findFirst()
+                .orElseThrow();
+    }
+}

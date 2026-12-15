@@ -1,0 +1,844 @@
+package com.smartcv.analysis.pipeline.handler;
+
+import com.smartcv.persistence.entity.analysis.Analysis;
+import com.smartcv.persistence.entity.analysis.AnalysisSkill;
+import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
+import com.smartcv.persistence.entity.analysis.CvSnapshot;
+import com.smartcv.persistence.entity.analysis.JdSnapshot;
+import com.smartcv.persistence.entity.analysis.SkillContext;
+import com.smartcv.persistence.entity.analysis.SkillMatchStatus;
+import com.smartcv.persistence.entity.analysis.SkillRequirement;
+import com.smartcv.persistence.entity.cv.CvExtractionStatus;
+import com.smartcv.persistence.entity.skill.Skill;
+import com.smartcv.persistence.entity.skill.SkillStatus;
+import com.smartcv.persistence.entity.skill.SkillSynonym;
+import com.smartcv.persistence.repository.analysis.AnalysisRepository;
+import com.smartcv.persistence.repository.analysis.AnalysisSkillRepository;
+import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
+import com.smartcv.persistence.repository.analysis.JdSnapshotRepository;
+import com.smartcv.persistence.repository.skill.SkillRepository;
+import com.smartcv.persistence.repository.skill.SkillSynonymRepository;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+@Component
+public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
+
+    /*
+     * Các synonym bị loại khỏi SKILL_MATCHING.
+     *
+     * Không xóa hoặc sửa dữ liệu trong Database.
+     * Chỉ bỏ qua khi thực hiện so khớp.
+     */
+    private static final Set<String> EXCLUDED_SYNONYMS = Set.of(
+            "java enterprise edition",
+            "java se",
+            "version control"
+    );
+
+    /*
+     * Từ khóa xác định kỹ năng bắt buộc.
+     */
+    private static final Pattern REQUIRED_PATTERN = Pattern.compile(
+            "\\b(required|requirements?|required\\s+skills?|required\\s+qualifications?|"
+                    + "mandatory|must\\s+have|must-have|essential|"
+                    + "minimum\\s+qualification|minimum\\s+qualifications)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    /*
+     * Từ khóa xác định kỹ năng ưu tiên.
+     */
+    private static final Pattern PREFERRED_PATTERN = Pattern.compile(
+            "\\b(preferred|preferred\\s+qualifications?|preferred\\s+skills?|"
+                    + "nice\\s+to\\s+have|nice-to-have|bonus|bonus\\s+points|"
+                    + "desirable|a\\s+plus|(?:is|are|would\\s+be|will\\s+be)\\s+an\\s+advantage)\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern REQUIRED_SECTION_PATTERN = Pattern.compile(
+            "^(requirements?|required skills?|required qualifications?|minimum qualifications?)$",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    private static final Pattern PREFERRED_SECTION_PATTERN = Pattern.compile(
+            "^(preferred qualifications?|preferred skills?|nice to have|bonus points?)$",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    /*
+     * Số ký tự tối đa lấy xung quanh kỹ năng
+     * để lưu làm bằng chứng trong CV.
+     */
+    private static final int EVIDENCE_CONTEXT_LENGTH = 80;
+
+    private final AnalysisRepository analysisRepository;
+    private final CvSnapshotRepository cvSnapshotRepository;
+    private final JdSnapshotRepository jdSnapshotRepository;
+    private final SkillRepository skillRepository;
+    private final SkillSynonymRepository skillSynonymRepository;
+    private final AnalysisSkillRepository analysisSkillRepository;
+
+    public SkillMatchingTaskHandler(
+            AnalysisRepository analysisRepository,
+            CvSnapshotRepository cvSnapshotRepository,
+            JdSnapshotRepository jdSnapshotRepository,
+            SkillRepository skillRepository,
+            SkillSynonymRepository skillSynonymRepository,
+            AnalysisSkillRepository analysisSkillRepository
+    ) {
+        this.analysisRepository = Objects.requireNonNull(
+                analysisRepository
+        );
+
+        this.cvSnapshotRepository = Objects.requireNonNull(
+                cvSnapshotRepository
+        );
+
+        this.jdSnapshotRepository = Objects.requireNonNull(
+                jdSnapshotRepository
+        );
+
+        this.skillRepository = Objects.requireNonNull(
+                skillRepository
+        );
+
+        this.skillSynonymRepository = Objects.requireNonNull(
+                skillSynonymRepository
+        );
+
+        this.analysisSkillRepository = Objects.requireNonNull(
+                analysisSkillRepository
+        );
+    }
+
+    /**
+     * Xác định loại Task mà Handler xử lý.
+     */
+    @Override
+    public AnalysisTaskType getTaskType() {
+        return AnalysisTaskType.SKILL_MATCHING;
+    }
+
+    /**
+     * Thực hiện so khớp kỹ năng giữa CV và JD.
+     *
+     * Quy trình:
+     * 1. Kiểm tra Analysis ID.
+     * 2. Lấy Analysis, CvSnapshot và JdSnapshot.
+     * 3. Kiểm tra trạng thái trích xuất CV.
+     * 4. Lấy danh sách Skill ACTIVE.
+     * 5. Lấy synonym hợp lệ.
+     * 6. Xác định kỹ năng xuất hiện trong JD.
+     * 7. Xác định mức độ yêu cầu của kỹ năng.
+     * 8. Tìm bằng chứng trong CV.
+     * 9. Tạo hoặc cập nhật AnalysisSkill.
+     */
+    @Override
+    @Transactional
+    public void execute(Long analysisId) {
+
+        validateAnalysisId(analysisId);
+
+        // 1. Lấy Analysis.
+        Analysis analysis = analysisRepository.findById(analysisId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Không tìm thấy Analysis có ID: " + analysisId
+                ));
+
+        // 2. Lấy CV Snapshot.
+        CvSnapshot cvSnapshot = cvSnapshotRepository
+                .findByAnalysis_Id(analysisId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Không tìm thấy CV Snapshot cho Analysis ID: "
+                                + analysisId
+                ));
+
+        // 3. Lấy JD Snapshot.
+        JdSnapshot jdSnapshot = jdSnapshotRepository
+                .findByAnalysis_Id(analysisId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Không tìm thấy JD Snapshot cho Analysis ID: "
+                                + analysisId
+                ));
+
+        // 4. Kiểm tra và lấy nội dung CV, JD.
+        String cvText = validateCvSnapshot(cvSnapshot);
+        String jdText = validateJdSnapshot(jdSnapshot);
+
+        // 5. Lấy các kỹ năng đang hoạt động.
+        List<Skill> activeSkills =
+                skillRepository.findAllByStatusOrderByNameAsc(
+                        SkillStatus.ACTIVE
+                );
+
+        // 6. Lấy synonym hợp lệ của các Skill ACTIVE.
+        Map<Long, List<String>> synonymsBySkill =
+                loadActiveSkillSynonyms(activeSkills);
+
+        // 7. So khớp từng kỹ năng với JD và CV.
+        List<AnalysisSkill> results = new ArrayList<>();
+
+        for (Skill skill : activeSkills) {
+
+            List<String> aliases = buildAliases(
+                    skill,
+                    synonymsBySkill.getOrDefault(
+                            skill.getId(),
+                            List.of()
+                    )
+            );
+
+            // Chỉ xử lý kỹ năng xuất hiện trong JD.
+            RequirementResult requirementResult =
+                    findRequirementInJd(jdText, aliases);
+
+            if (!requirementResult.found()) {
+                continue;
+            }
+
+            // Tìm bằng chứng kỹ năng trong CV.
+            Optional<MatchEvidence> evidence =
+                    findMatchEvidence(cvText, aliases);
+
+            SkillMatchStatus matchStatus = evidence.isPresent()
+                    ? SkillMatchStatus.MATCHED
+                    : SkillMatchStatus.MISSING;
+
+            String evidenceText = evidence
+                    .map(MatchEvidence::text)
+                    .orElse(null);
+
+            String evidenceLocation = evidence.isPresent()
+                    ? "CV"
+                    : null;
+
+            // Tạo mới hoặc cập nhật AnalysisSkill.
+            AnalysisSkill analysisSkill = findOrCreateAnalysisSkill(
+                    analysis,
+                    skill,
+                    requirementResult.requirement(),
+                    matchStatus,
+                    evidenceText,
+                    evidenceLocation
+            );
+
+            results.add(analysisSkill);
+        }
+
+        // 8. Lưu kết quả.
+        if (!results.isEmpty()) {
+            analysisSkillRepository.saveAll(results);
+        }
+    }
+
+    /**
+     * Kiểm tra Analysis ID hợp lệ.
+     */
+    private void validateAnalysisId(Long analysisId) {
+
+        if (analysisId == null || analysisId <= 0) {
+            throw new IllegalArgumentException(
+                    "Analysis ID phải lớn hơn 0"
+            );
+        }
+    }
+
+    /**
+     * Kiểm tra CV đã được trích xuất thành công.
+     */
+    private String validateCvSnapshot(CvSnapshot snapshot) {
+
+        if (snapshot.getExtractionStatus()
+                != CvExtractionStatus.COMPLETED) {
+
+            throw new IllegalStateException(
+                    "CV chưa được trích xuất thành công"
+            );
+        }
+
+        String extractedText = snapshot.getExtractedText();
+
+        if (extractedText == null || extractedText.isBlank()) {
+            throw new IllegalStateException(
+                    "Nội dung CV không được để trống"
+            );
+        }
+
+        return extractedText;
+    }
+
+    /**
+     * Kiểm tra nội dung JD hợp lệ.
+     */
+    private String validateJdSnapshot(JdSnapshot snapshot) {
+
+        String jdContent = snapshot.getJdContent();
+
+        if (jdContent == null || jdContent.isBlank()) {
+            throw new IllegalStateException(
+                    "Nội dung JD không được để trống"
+            );
+        }
+
+        return jdContent;
+    }
+
+    /**
+     * Lấy synonym của các Skill ACTIVE.
+     *
+     * Không sử dụng các synonym:
+     * - Java Enterprise Edition
+     * - Java SE
+     * - Version Control
+     *
+     * Không thay đổi dữ liệu Database.
+     */
+    private Map<Long, List<String>> loadActiveSkillSynonyms(
+            List<Skill> activeSkills
+    ) {
+
+        Map<Long, List<String>> result = new HashMap<>();
+
+        Set<Long> activeSkillIds = activeSkills.stream()
+                .map(Skill::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        List<SkillSynonym> allSynonyms =
+                skillSynonymRepository.findAll();
+
+        for (SkillSynonym synonym : allSynonyms) {
+
+            if (synonym.getSkill() == null
+                    || synonym.getSkill().getId() == null) {
+                continue;
+            }
+
+            Long skillId = synonym.getSkill().getId();
+
+            // Chỉ lấy synonym thuộc Skill ACTIVE.
+            if (!activeSkillIds.contains(skillId)) {
+                continue;
+            }
+
+            String synonymValue = synonym.getSynonym();
+
+            if (synonymValue == null || synonymValue.isBlank()) {
+                continue;
+            }
+
+            String normalized = normalizeTerm(synonymValue);
+
+            // Bỏ qua synonym nằm trong danh sách loại trừ.
+            if (EXCLUDED_SYNONYMS.contains(normalized)) {
+                continue;
+            }
+
+            result.computeIfAbsent(
+                    skillId,
+                    ignored -> new ArrayList<>()
+            ).add(synonymValue);
+        }
+
+        return result;
+    }
+
+    /**
+     * Tạo danh sách tên kỹ năng và synonym.
+     *
+     * Tên kỹ năng chính luôn được giữ lại.
+     * Synonym được sắp xếp theo độ dài giảm dần
+     * để ưu tiên cụm từ dài hơn.
+     */
+    private List<String> buildAliases(
+            Skill skill,
+            List<String> synonyms
+    ) {
+
+        List<String> aliases = new ArrayList<>();
+
+        aliases.add(skill.getName());
+
+        aliases.addAll(synonyms);
+
+        return aliases.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .distinct()
+                .sorted(
+                        Comparator.comparingInt(String::length)
+                                .reversed()
+                )
+                .toList();
+    }
+
+    /**
+     * Tìm kỹ năng trong JD và xác định mức độ yêu cầu.
+     *
+     * Nếu kỹ năng xuất hiện nhiều lần:
+     * REQUIRED > PREFERRED > UNKNOWN.
+     */
+    private RequirementResult findRequirementInJd(
+            String jdText,
+            List<String> aliases
+    ) {
+
+        boolean found = false;
+
+        SkillRequirement highestRequirement =
+                SkillRequirement.UNKNOWN;
+
+        for (String alias : aliases) {
+
+            Matcher matcher = buildSkillPattern(alias)
+                    .matcher(jdText);
+
+            while (matcher.find()) {
+
+                found = true;
+
+                SkillRequirement currentRequirement =
+                        classifyRequirement(
+                                jdText,
+                                matcher.start(),
+                                matcher.end()
+                        );
+
+                if (requirementPriority(currentRequirement)
+                        > requirementPriority(highestRequirement)) {
+
+                    highestRequirement = currentRequirement;
+                }
+
+                // REQUIRED là mức ưu tiên cao nhất.
+                if (highestRequirement == SkillRequirement.REQUIRED) {
+                    return new RequirementResult(
+                            true,
+                            highestRequirement
+                    );
+                }
+            }
+        }
+
+        return new RequirementResult(
+                found,
+                highestRequirement
+        );
+    }
+
+    /**
+     * Phân loại mức độ yêu cầu của kỹ năng.
+     *
+     * Chỉ xem xét câu hoặc dòng chứa kỹ năng,
+     * đồng thời kiểm tra tiêu đề ngay phía trên.
+     */
+    private SkillRequirement classifyRequirement(
+            String jdText,
+            int start,
+            int end
+    ) {
+
+        String context = extractRequirementContext(
+                jdText,
+                start,
+                end
+        );
+
+        if (REQUIRED_PATTERN.matcher(context).find()) {
+            return SkillRequirement.REQUIRED;
+        }
+
+        if (PREFERRED_PATTERN.matcher(context).find()) {
+            return SkillRequirement.PREFERRED;
+        }
+
+        // Heading có thể cách dòng chứa kỹ năng nhiều bullet.
+        // Chỉ kế thừa các heading được định nghĩa rõ; heading chung như
+        // "Qualifications" không đủ căn cứ để suy ra REQUIRED/PREFERRED.
+        String sectionHeading = findNearestRequirementHeading(jdText, start);
+        if (sectionHeading != null) {
+            if (REQUIRED_SECTION_PATTERN.matcher(sectionHeading).matches()) {
+                return SkillRequirement.REQUIRED;
+            }
+            if (PREFERRED_SECTION_PATTERN.matcher(sectionHeading).matches()) {
+                return SkillRequirement.PREFERRED;
+            }
+        }
+
+        return SkillRequirement.UNKNOWN;
+    }
+
+    /**
+     * Tìm heading phân loại gần nhất trước vị trí kỹ năng.
+     * Quét tối đa 30 dòng để hỗ trợ nhiều bullet liên tiếp nhưng không
+     * kế thừa heading quá xa qua một phần JD không liên quan.
+     */
+    private String findNearestRequirementHeading(String text, int skillStart) {
+        int lineStart = text.lastIndexOf('\n', Math.max(0, skillStart - 1)) + 1;
+        int cursor = lineStart - 1;
+
+        for (int scannedLines = 0; cursor >= 0 && scannedLines < 30; scannedLines++) {
+            int previousLineStart = text.lastIndexOf('\n', cursor - 1) + 1;
+            String line = text.substring(previousLineStart, cursor).strip();
+            cursor = previousLineStart - 1;
+
+            if (line.isBlank()) {
+                continue;
+            }
+
+            String heading = line
+                    .replaceFirst("^#{1,6}\\s*", "")
+                    .replaceFirst("^[-*+]\\s+", "")
+                    .replaceFirst(":$", "")
+                    .strip();
+
+            if (REQUIRED_SECTION_PATTERN.matcher(heading).matches()
+                    || PREFERRED_SECTION_PATTERN.matcher(heading).matches()) {
+                return heading;
+            }
+
+            // Một heading khác đánh dấu ranh giới section; không kế thừa
+            // heading cũ qua section này.
+            if (isHeadingLine(line)) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private boolean isHeadingLine(String line) {
+        String heading = line
+                .replaceFirst("^#{1,6}\\s*", "")
+                .replaceFirst("^[-*+]\\s+", "")
+                .replaceFirst(":$", "")
+                .strip();
+
+        return line.startsWith("#")
+                || line.endsWith(":")
+                || REQUIRED_SECTION_PATTERN.matcher(heading).matches()
+                || PREFERRED_SECTION_PATTERN.matcher(heading).matches();
+    }
+
+    /**
+     * Lấy ngữ cảnh xung quanh vị trí kỹ năng.
+     */
+    private String extractRequirementContext(
+            String text,
+            int start,
+            int end
+    ) {
+
+        int contextStart = 0;
+
+        // Tìm đầu câu hoặc đầu dòng.
+        for (int i = start - 1; i >= 0; i--) {
+
+            char c = text.charAt(i);
+
+            if (c == '\n'
+                    || c == '.'
+                    || c == '!'
+                    || c == '?'
+                    || c == ';') {
+
+                contextStart = i + 1;
+                break;
+            }
+        }
+
+        int contextEnd = text.length();
+
+        // Tìm cuối câu hoặc cuối dòng.
+        for (int i = end; i < text.length(); i++) {
+
+            char c = text.charAt(i);
+
+            if (c == '\n'
+                    || c == '.'
+                    || c == '!'
+                    || c == '?'
+                    || c == ';') {
+
+                contextEnd = i;
+                break;
+            }
+        }
+
+        String currentContext = text.substring(
+                contextStart,
+                contextEnd
+        );
+
+        /*
+         * Tìm tiêu đề gần nhất phía trên, bỏ qua các dòng trống.
+         * Hỗ trợ cả trường hợp JD có khoảng trắng giữa tiêu đề và danh sách:
+         *
+         * Required Skills:
+         *
+         * - Java
+         * - Spring Boot
+         *
+         * Chỉ lấy một dòng không rỗng gần nhất để tránh kéo ngữ cảnh
+         * từ một mục JD không liên quan.
+         */
+        if (contextStart > 0) {
+
+            int previousLineEnd = contextStart - 1;
+            int previousLineStart;
+            String previousLine;
+
+            do {
+                previousLineStart = text.lastIndexOf(
+                        '\n',
+                        previousLineEnd - 1
+                ) + 1;
+
+                previousLine = text.substring(
+                        previousLineStart,
+                        previousLineEnd
+                ).strip();
+
+                if (!previousLine.isBlank()) {
+                    break;
+                }
+
+                // Lùi qua dòng trống để tìm dòng có nội dung gần nhất.
+                previousLineEnd = previousLineStart - 1;
+            } while (previousLineEnd >= 0);
+
+            if (previousLine != null
+                    && !previousLine.isBlank()
+                    && previousLine.length() <= 100
+                    && isHeadingLine(previousLine)) {
+
+                currentContext = previousLine + " " + currentContext;
+            }
+        }
+
+        return currentContext;
+    }
+
+    /**
+     * Xác định thứ tự ưu tiên của Requirement.
+     */
+    private int requirementPriority(
+            SkillRequirement requirement
+    ) {
+
+        return switch (requirement) {
+
+            case REQUIRED -> 3;
+
+            case PREFERRED -> 2;
+
+            case UNKNOWN -> 1;
+        };
+    }
+
+    /**
+     * Tìm kỹ năng trong CV.
+     *
+     * Nếu tìm thấy:
+     * - Trả về đoạn văn bản làm bằng chứng.
+     * - Vị trí được ghi nhận ở mức CV tổng thể.
+     *
+     * Nếu không tìm thấy:
+     * - Trả về Optional.empty().
+     */
+    private Optional<MatchEvidence> findMatchEvidence(
+            String cvText,
+            List<String> aliases
+    ) {
+
+        for (String alias : aliases) {
+
+            Matcher matcher = buildSkillPattern(alias)
+                    .matcher(cvText);
+
+            if (matcher.find()) {
+
+                int start = matcher.start();
+                int end = matcher.end();
+
+                int evidenceStart = Math.max(
+                        0,
+                        start - EVIDENCE_CONTEXT_LENGTH
+                );
+
+                int evidenceEnd = Math.min(
+                        cvText.length(),
+                        end + EVIDENCE_CONTEXT_LENGTH
+                );
+
+                String evidenceText = cvText
+                        .substring(evidenceStart, evidenceEnd)
+                        .strip();
+
+                return Optional.of(
+                        new MatchEvidence(
+                                evidenceText,
+                                start,
+                                end
+                        )
+                );
+            }
+        }
+
+        return Optional.empty();
+    }
+
+    /**
+     * Tạo Regex so khớp tên kỹ năng.
+     *
+     * Đảm bảo:
+     * - Java không khớp với JavaScript.
+     * - JPA không khớp với JPAFramework.
+     * - HTML không khớp với HTML5 nếu không có alias tương ứng.
+     * - Hỗ trợ tên kỹ năng gồm nhiều từ.
+     *
+     * Riêng Java:
+     * - Không nhận diện Java SE.
+     * - Không nhận diện Java EE.
+     * - Không nhận diện Java Enterprise Edition.
+     */
+    private Pattern buildSkillPattern(String alias) {
+
+        String[] tokens = alias.trim().split("\\s+");
+
+        /*
+         * Cho phép các cụm nhiều từ được viết với khoảng trắng,
+         * dấu gạch nối hoặc dấu phân tách phổ biến.
+         * Ví dụ: Spring Boot / Spring-Boot; Problem Solving / Problem-solving.
+         * Không dùng dấu câu bất kỳ để hạn chế ghép nhầm các cụm từ.
+         */
+        String tokenSeparator = "[\\s\\-\\u2010-\\u2015_/]+";
+        StringBuilder expression = new StringBuilder();
+
+        for (int i = 0; i < tokens.length; i++) {
+
+            if (i > 0) {
+                expression.append(tokenSeparator);
+            }
+
+            expression.append(Pattern.quote(tokens[i]));
+        }
+
+        String javaEditionExclusion = "";
+
+        if (normalizeTerm(alias).equals("java")) {
+
+            javaEditionExclusion =
+                    "(?!(?:[\\s\\-\\u2010-\\u2015_/]+)"
+                            + "(?:SE|EE|Enterprise[\\s\\-]+Edition)\\b)";
+        }
+
+        String regex =
+                "(?<![\\p{L}\\p{N}_])"
+                        + expression
+                        + javaEditionExclusion
+                        + "(?![\\p{L}\\p{N}_])";
+
+        return Pattern.compile(
+                regex,
+                Pattern.CASE_INSENSITIVE
+                        | Pattern.UNICODE_CASE
+        );
+    }
+
+    /**
+     * Chuẩn hóa chuỗi để so sánh synonym.
+     */
+    private String normalizeTerm(String value) {
+
+        return value.trim()
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("\\s+", " ");
+    }
+
+    /**
+     * Tìm AnalysisSkill đã tồn tại hoặc tạo mới.
+     *
+     * Không cập nhật SkillContext ở bản ghi cũ,
+     * vì đây là dữ liệu thuộc trách nhiệm của
+     * CONTEXT_CLASSIFICATION.
+     */
+    private AnalysisSkill findOrCreateAnalysisSkill(
+            Analysis analysis,
+            Skill skill,
+            SkillRequirement requirement,
+            SkillMatchStatus matchStatus,
+            String evidenceText,
+            String evidenceLocation
+    ) {
+
+        Optional<AnalysisSkill> existing =
+                analysisSkillRepository
+                        .findByAnalysis_IdAndSkill_Id(
+                                analysis.getId(),
+                                skill.getId()
+                        );
+
+        if (existing.isPresent()) {
+
+            AnalysisSkill analysisSkill = existing.get();
+
+            // Chỉ cập nhật dữ liệu thuộc SKILL_MATCHING.
+            analysisSkill.updateRequirement(requirement);
+
+            analysisSkill.updateMatchResult(
+                    matchStatus,
+                    evidenceText,
+                    evidenceLocation
+            );
+
+            return analysisSkill;
+        }
+
+        // Context UNKNOWN chỉ được gán khi tạo mới.
+        return new AnalysisSkill(
+                analysis,
+                skill,
+                requirement,
+                SkillContext.UNKNOWN,
+                matchStatus,
+                evidenceText,
+                evidenceLocation
+        );
+    }
+
+    /**
+     * Kết quả nhận diện kỹ năng trong JD.
+     */
+    private record RequirementResult(
+            boolean found,
+            SkillRequirement requirement
+    ) {
+    }
+
+    /**
+     * Bằng chứng kỹ năng được tìm thấy trong CV.
+     */
+    private record MatchEvidence(
+            String text,
+            int start,
+            int end
+    ) {
+    }
+}

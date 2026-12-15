@@ -1,0 +1,649 @@
+
+/* =====================================================
+   SMARTCV AI - AUTHENTICATION STYLES
+   Dùng chung cho Login và Register
+   ===================================================== */
+
+/* 1. Design tokens */
+:root {
+    --color-background: #ECEAE3;
+    --color-ink: #10231C;
+    --color-orange: #E8491D;
+    --color-white: #FFFFFF;
+    --color-form: #FBFAF6;
+    --color-muted: #4B5B53;
+    --color-muted-light: #9DB3A8;
+    --color-peach: #FFC9B8;
+    --color-mint: #D3E6DA;
+    --color-border: #7C887F;
+    --color-error: #C2370F;
+
+    --font-main: 'Bricolage Grotesque', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    --radius-card: 28px;
+    --radius-input: 14px;
+}
+
+/* 2. Reset */
+* {
+    box-sizing: border-box;
+}
+
+html {
+    min-width: 320px;
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    color: var(--color-ink);
+    font-family: var(--font-main);
+}
+
+button,
+input {
+    font: inherit;
+}
+
+button {
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* 3. Page layout */
+.pg {
+    min-height: 100vh;
+    background: var(--color-background);
+    color: var(--color-ink);
+    padding: 24px;
+}
+
+.bento {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 16px;
+    max-width: 1232px;
+    margin: 0 auto;
+}
+
+.t {
+    position: relative;
+    border-radius: var(--radius-card);
+    padding: 28px;
+    background: var(--color-white);
+    overflow: hidden;
+}
+
+.lb {
+    margin-bottom: 14px;
+    color: var(--color-muted);
+    font: 600 11px var(--font-mono);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+/* 4. Hero section */
+.t1 {
+    grid-column: 1 / 8;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 28px;
+    min-height: 250px;
+    padding: 12px 8px 0;
+    background: transparent;
+}
+
+.wm {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+}
+
+.lg {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--color-ink);
+}
+
+.lg::after {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-orange);
+    content: "";
+}
+
+.hero {
+    max-width: 700px;
+    margin: 0;
+    font-size: 58px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -.035em;
+}
+
+.hero em {
+    display: inline-block;
+    padding: 0 14px 4px;
+    border-radius: 14px;
+    background: var(--color-orange);
+    color: var(--color-white);
+    font-style: normal;
+    transform: rotate(-2deg);
+}
+
+/* 5. Score card */
+.t2 {
+    grid-column: 1 / 4;
+    grid-row: 2 / 4;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-ink);
+    color: var(--color-background);
+}
+
+.t2 .lb {
+    color: var(--color-muted-light);
+}
+
+.t2 svg {
+    width: 100%;
+    height: auto;
+    margin-top: auto;
+}
+
+.big {
+    margin-top: -8px;
+    font-size: 84px;
+    font-weight: 800;
+    line-height: .9;
+    letter-spacing: -.05em;
+    text-align: center;
+}
+
+.big span {
+    margin-left: 6px;
+    color: var(--color-muted-light);
+    font: 500 14px var(--font-mono);
+    letter-spacing: 0;
+}
+
+.dn {
+    margin: 14px 0 0;
+    color: var(--color-muted-light);
+    font-size: 13px;
+    text-align: center;
+}
+
+/* 6. CV illustration */
+.t3 {
+    grid-column: 4 / 8;
+    grid-row: 2;
+}
+
+.stk {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    padding: 5px 10px;
+    border-radius: 99px;
+    background: var(--color-peach);
+    color: var(--color-ink);
+    font: 600 11px var(--font-mono);
+    transform: rotate(5deg);
+}
+
+.cvh {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 6px;
+}
+
+.av {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border-radius: 50%;
+    background: #E1DDD0;
+}
+
+.cvh div {
+    flex: 1;
+}
+
+.cvh .bar + .bar {
+    margin-top: 8px;
+}
+
+.bar {
+    display: block;
+    height: 10px;
+    border-radius: 5px;
+    background: #E1DDD0;
+}
+
+.hit {
+    background: var(--color-peach);
+}
+
+.miss {
+    height: 12px;
+    border: 1.5px dashed var(--color-orange);
+    background: transparent;
+}
+
+.ln {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 13px;
+}
+
+.ln em {
+    font: 600 10px var(--font-mono);
+    font-style: normal;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.ln .mi {
+    color: var(--color-error);
+}
+
+/* 7. Keyword illustration */
+.t4 {
+    grid-column: 4 / 8;
+    grid-row: 3;
+    background: var(--color-mint);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.chip {
+    padding: 7px 14px;
+    border-radius: 99px;
+    background: var(--color-ink);
+    color: var(--color-background);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.chip.no {
+    border: 1.5px dashed var(--color-error);
+    background: transparent;
+    color: var(--color-error);
+}
+
+.cnt {
+    margin: 16px 0 0;
+    color: #2F443A;
+    font-size: 14px;
+}
+
+/* 8. Authentication form */
+.form {
+    grid-column: 8 / 13;
+    grid-row: 1 / 4;
+    padding: 40px;
+    background: var(--color-form);
+}
+
+.seg {
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-bottom: 32px;
+    padding: 4px;
+    border-radius: 99px;
+    background: var(--color-background);
+}
+
+.seg a {
+    padding: 9px 20px;
+    border-radius: 99px;
+    color: #3A4C43;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+}
+
+.seg a.on {
+    background: var(--color-ink);
+    color: var(--color-white);
+}
+
+.form h1 {
+    margin: 0 0 10px;
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -.03em;
+}
+
+.sub {
+    margin: 0 0 28px;
+    color: #3A4C43;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+/* 9. Input fields */
+.f {
+    position: relative;
+    margin-bottom: 18px;
+}
+
+.f label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.f input[type="text"],
+.f input[type="email"],
+.f input[type="password"] {
+    display: block;
+    width: 100%;
+    height: 52px;
+    padding: 0 64px 0 16px;
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-input);
+    background: var(--color-white);
+    color: var(--color-ink);
+    font: 400 16px var(--font-main);
+    transition: border-color .2s, box-shadow .2s;
+}
+
+.f input::placeholder {
+    color: #5F6D65;
+}
+
+.f input:focus {
+    outline: none;
+    border-color: var(--color-ink);
+    box-shadow: 0 0 0 4px rgba(232, 73, 29, .25);
+}
+
+.f input.bad {
+    border-color: var(--color-error);
+}
+
+.show {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--color-ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.show:hover {
+    background: var(--color-background);
+}
+
+/* 10. Checkbox and secondary links */
+.row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 4px 0 24px;
+    font-size: 14px;
+}
+
+.form a {
+    color: var(--color-ink);
+    font-weight: 600;
+    text-underline-offset: 3px;
+}
+
+.chk {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.45;
+}
+
+.chk input {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    margin: 1px 0 0;
+    accent-color: var(--color-ink);
+}
+
+/* 11. Primary button */
+.btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 58px;
+    padding: 0 10px 0 24px;
+    border: 0;
+    border-radius: 99px;
+    background: var(--color-ink);
+    color: var(--color-white);
+    font: 700 16px var(--font-main);
+    cursor: pointer;
+    transition: opacity .2s;
+}
+
+.btn i {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--color-orange);
+    transition: transform .2s;
+}
+
+.btn:hover i {
+    transform: translateX(4px);
+}
+
+.btn:disabled {
+    opacity: .65;
+    cursor: not-allowed;
+}
+
+.btn:disabled i {
+    transform: none;
+}
+
+/* 12. Social buttons */
+.or {
+    margin: 22px 0 12px;
+    color: var(--color-muted);
+    font: 600 11px var(--font-mono);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.soc {
+    display: flex;
+    gap: 10px;
+}
+
+.soc button {
+    flex: 1;
+    height: 48px;
+    border: 1.5px solid var(--color-ink);
+    border-radius: 99px;
+    background: transparent;
+    color: var(--color-ink);
+    font: 600 14px var(--font-main);
+    cursor: pointer;
+    transition: background .2s, color .2s;
+}
+
+.soc button:hover {
+    background: var(--color-ink);
+    color: var(--color-white);
+}
+
+/* 13. Validation and status messages */
+
+.err {
+    margin: 6px 0 0;
+    color: var(--color-error);
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.err:empty,
+.msg:empty {
+    display: none;
+}
+
+/* General message */
+.msg {
+    margin: 16px 0 0;
+    color: #2F443A;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* Login status message */
+#loginMessage {
+    margin: 14px 0 0;
+    padding: 12px 15px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+/* Success */
+#loginMessage[data-type="success"] {
+    border-color: #B9DCC5;
+    background: #E8F3EB;
+    color: #237447;
+}
+
+/* Error */
+#loginMessage[data-type="error"] {
+    border-color: #F0C5B9;
+    background: #FCEDE9;
+    color: #B83218;
+}
+
+/* Information */
+#loginMessage[data-type="info"] {
+    border-color: #D5DCD7;
+    background: #F0F2EE;
+    color: #34463E;
+}
+
+/* 14. Accessibility */
+:focus-visible {
+    outline: 3px solid var(--color-orange);
+    outline-offset: 2px;
+}
+
+.f input:focus-visible {
+    outline: none;
+}
+
+/* 15. Responsive */
+@media (max-width: 1100px) {
+    .form {
+        padding: 32px 26px;
+    }
+
+    .hero {
+        font-size: 48px;
+    }
+}
+
+@media (max-width: 900px) {
+    .pg {
+        padding: 16px;
+    }
+
+    .bento {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .t2,
+    .t3,
+    .t4 {
+        display: none;
+    }
+
+    .t1 {
+        min-height: 0;
+        gap: 20px;
+    }
+
+    .hero {
+        font-size: 38px;
+    }
+
+    .form {
+        padding: 28px 22px;
+    }
+}
+
+@media (max-width: 480px) {
+    .hero {
+        font-size: 32px;
+    }
+
+    .form h1 {
+        font-size: 30px;
+    }
+
+    .form {
+        padding: 24px 18px;
+    }
+
+    .row {
+        flex-wrap: wrap;
+    }
+
+    .seg {
+        margin-bottom: 24px;
+    }
+}
+
+/* 16. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition: none !important;
+    }
+}

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Dashboard SmartCV AI - Quản lý CV và phân tích mức độ phù hợp với công việc.">
+
+    <title>Tổng quan | SmartCV AI</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/css/dashboard.css">
+</head>
+
+<body>
+<div class="dashboard">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <a href="/dashboard.html" class="brand">
+            <span class="brand-logo"></span>
+            <span>SmartCV</span>
+        </a>
+
+        <nav class="navigation" aria-label="Điều hướng chính">
+            <div class="sidebar-label">Không gian làm việc</div>
+
+            <a href="/dashboard.html" class="nav-item active" aria-current="page">
+                <span class="nav-icon">01</span>
+                <span>Tổng quan</span>
+            </a>
+
+            <a href="/cvs.html" class="nav-item">
+                <span class="nav-icon">02</span>
+                <span>Quản lý CV</span>
+            </a>
+
+            <button class="nav-item unavailable" type="button" disabled>
+                <span class="nav-icon">03</span>
+                <span>Phân tích CV – JD</span>
+                <small>Sắp có</small>
+            </button>
+
+            <button class="nav-item unavailable" type="button" disabled>
+                <span class="nav-icon">04</span>
+                <span>Lịch sử phân tích</span>
+                <small>Sắp có</small>
+            </button>
+
+            <div class="sidebar-label secondary-label">Cá nhân</div>
+
+            <button class="nav-item unavailable" type="button" disabled>
+                <span class="nav-icon">05</span>
+                <span>Thông tin tài khoản</span>
+                <small>Sắp có</small>
+            </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <span class="note-dot"></span>
+            <span>SMARTCV AI / VERSION 1.0</span>
+        </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main-content">
+
+        <!-- TOPBAR -->
+        <header class="topbar">
+            <div>
+                <span class="eyebrow">KHÔNG GIAN LÀM VIỆC</span>
+                <h1>Tổng quan</h1>
+            </div>
+
+            <div class="topbar-user">
+                <div class="user-avatar" id="userAvatar">U</div>
+
+                <div class="user-summary">
+                    <strong id="headerUsername">Đang tải...</strong>
+                    <span id="headerRole">Đang xác thực</span>
+                </div>
+
+                <button type="button" id="logoutButton" class="logout-button">
+                    Đăng xuất
+                </button>
+            </div>
+        </header>
+
+        <!-- LOADING -->
+        <section id="loadingState" class="state-panel">
+            <div class="loading-mark"></div>
+            <p>Đang xác minh phiên đăng nhập...</p>
+        </section>
+
+        <!-- ERROR -->
+        <section id="errorState" class="state-panel error-state" hidden>
+            <h2>Không thể tải trang tổng quan</h2>
+            <p id="errorMessage">Đã xảy ra lỗi khi xác minh tài khoản.</p>
+            <button type="button" id="retryButton" class="primary-button">
+                Thử lại
+            </button>
+        </section>
+
+        <!-- DASHBOARD CONTENT -->
+        <div id="dashboardContent" hidden>
+
+            <!-- WELCOME + SCORE -->
+            <section class="overview-grid">
+
+                <div class="welcome-section">
+                    <span class="eyebrow">01 / TỔNG QUAN</span>
+
+                    <h2>
+                        Xin chào,
+                        <em id="welcomeUsername">User</em>
+                    </h2>
+
+                    <p>
+                        Bạn chưa có báo cáo phân tích nào.
+                        Hãy chuẩn bị CV và mô tả công việc để bắt đầu
+                        đánh giá mức độ phù hợp với cơ hội nghề nghiệp.
+                    </p>
+                </div>
+
+                <article class="score-card">
+                    <div class="score-card-top">
+                        <span class="eyebrow">MATCH SCORE</span>
+                        <span class="score-empty-label">CHƯA CÓ DỮ LIỆU</span>
+                    </div>
+
+                    <div class="score-gauge" aria-label="Chưa có điểm phân tích">
+                        <svg viewBox="0 0 180 180" role="img" aria-hidden="true">
+                            <circle class="gauge-track"
+                                    cx="90" cy="90" r="69"
+                                    pathLength="100"/>
+                            <circle class="gauge-progress"
+                                    cx="90" cy="90" r="69"
+                                    pathLength="100"/>
+                        </svg>
+
+                        <div class="gauge-value">
+                            <strong>—</strong>
+                            <span> / 100</span>
+                        </div>
+                    </div>
+
+                    <p>Điểm phù hợp sẽ hiển thị sau lần phân tích đầu tiên.</p>
+                </article>
+
+            </section>
+
+            <!-- THREE STEPS -->
+            <section class="steps-section">
+
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">02 / QUY TRÌNH</span>
+                        <h2>Cách phân tích một CV</h2>
+                    </div>
+
+                    <span class="section-index">03 BƯỚC</span>
+                </div>
+
+                <div class="steps-card">
+
+                    <article class="step-item">
+                        <div class="step-top">
+                            <span class="step-number">01</span>
+                            <span class="step-status">Sắp có</span>
+                        </div>
+
+                        <div class="step-symbol">CV</div>
+
+                        <h3>Tải CV của bạn</h3>
+
+                        <p>
+                            Tải lên hồ sơ CV định dạng PDF để hệ thống
+                            trích xuất thông tin và kỹ năng.
+                        </p>
+                    </article>
+
+                    <div class="step-connector" aria-hidden="true"></div>
+
+                    <article class="step-item">
+                        <div class="step-top">
+                            <span class="step-number">02</span>
+                            <span class="step-status">Sắp có</span>
+                        </div>
+
+                        <div class="step-symbol">JD</div>
+
+                        <h3>Nhập mô tả công việc</h3>
+
+                        <p>
+                            Cung cấp vị trí ứng tuyển và nội dung
+                            Job Description bạn muốn đối chiếu.
+                        </p>
+                    </article>
+
+                    <div class="step-connector" aria-hidden="true"></div>
+
+                    <article class="step-item">
+                        <div class="step-top">
+                            <span class="step-number">03</span>
+                            <span class="step-status">Sắp có</span>
+                        </div>
+
+                        <div class="step-symbol">↗</div>
+
+                        <h3>Xem kết quả phân tích</h3>
+
+                        <p>
+                            Theo dõi điểm phù hợp, kỹ năng còn thiếu
+                            và các gợi ý cải thiện CV.
+                        </p>
+                    </article>
+
+                </div>
+            </section>
+
+            <!-- ACCOUNT -->
+            <section class="account-section">
+
+                <div class="account-heading">
+                    <div>
+                        <span class="eyebrow">03 / TÀI KHOẢN</span>
+                        <h2>Thông tin tài khoản</h2>
+                    </div>
+
+                    <span class="account-status">
+                        <span class="status-dot"></span>
+                        Phiên đang hoạt động
+                    </span>
+                </div>
+
+                <div class="account-grid">
+                    <div class="account-item">
+                        <span>Tên người dùng</span>
+                        <strong id="accountUsername">—</strong>
+                    </div>
+
+                    <div class="account-item">
+                        <span>Email</span>
+                        <strong id="accountEmail">—</strong>
+                    </div>
+
+                    <div class="account-item">
+                        <span>Vai trò</span>
+                        <strong id="accountRole">—</strong>
+                    </div>
+
+                    <div class="account-item">
+                        <span>Mã tài khoản</span>
+                        <strong id="accountId">—</strong>
+                    </div>
+                </div>
+            </section>
+
+            <footer class="footer">
+                <span>SMARTCV AI</span>
+                <span>CV ANALYSIS WORKSPACE</span>
+            </footer>
+
+        </div>
+    </main>
+</div>
+
+<!-- LOGOUT DIALOG -->
+<dialog id="logoutDialog" class="logout-dialog">
+    <div class="dialog-content">
+        <span class="eyebrow">XÁC NHẬN</span>
+
+        <h2>Đăng xuất khỏi tài khoản?</h2>
+
+        <p>
+            Phiên làm việc hiện tại sẽ kết thúc.
+            Bạn có chắc chắn muốn tiếp tục?
+        </p>
+
+        <p id="logoutError" class="dialog-error" hidden></p>
+
+        <div class="dialog-actions">
+            <button type="button" id="cancelLogoutButton" class="secondary-button">
+                Ở lại
+            </button>
+
+            <button type="button" id="confirmLogoutButton" class="primary-button">
+                Đăng xuất
+            </button>
+        </div>
+    </div>
+</dialog>
+
+<script src="/js/csrf.js"></script>
+<script src="/js/auth-common.js"></script>
+<script src="/js/auth-state.js"></script>
+<script src="/js/dashboard.js"></script>
+</body>
+</html>

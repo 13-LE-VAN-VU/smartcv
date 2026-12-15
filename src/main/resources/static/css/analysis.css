@@ -1,0 +1,1779 @@
+
+/* =========================================================
+   SMARTCV AI - ANALYSIS PAGE
+   File: static/css/analysis.css
+   ========================================================= */
+
+/* =========================
+   1. DESIGN TOKENS
+   ========================= */
+
+:root {
+    --analysis-bg: #ECEAE3;
+    --analysis-surface: #FBFAF6;
+    --analysis-ink: #10231C;
+    --analysis-muted: #4B5B53;
+    --analysis-border: rgba(16, 35, 28, 0.12);
+
+    --analysis-orange: #E8491D;
+    --analysis-orange-dark: #C2370F;
+    --analysis-peach: #FFC9B8;
+    --analysis-mint: #D3E6DA;
+
+    --analysis-success: #24734E;
+    --analysis-success-bg: #E2F0E7;
+    --analysis-warning: #A66B13;
+    --analysis-warning-bg: #FFF0D5;
+    --analysis-danger: #B83232;
+    --analysis-danger-bg: #FCE8E6;
+
+    --analysis-radius-lg: 28px;
+    --analysis-radius-md: 18px;
+    --analysis-radius-sm: 12px;
+
+    --analysis-shadow:
+        0 8px 28px rgba(16, 35, 28, 0.045);
+}
+
+/* =========================
+   2. PAGE BASE
+   ========================= */
+
+.analysis-page {
+    min-height: 100vh;
+    background: var(--analysis-bg);
+    color: var(--analysis-ink);
+    font-family: "Bricolage Grotesque", sans-serif;
+}
+
+.analysis-page *,
+.analysis-dialog * {
+    box-sizing: border-box;
+}
+
+.analysis-page button,
+.analysis-page input,
+.analysis-page textarea,
+.analysis-dialog button {
+    font: inherit;
+}
+
+.analysis-page button,
+.analysis-page a {
+    -webkit-tap-highlight-color: transparent;
+}
+
+.analysis-page [hidden] {
+    display: none !important;
+}
+
+.analysis-page h1,
+.analysis-page h2,
+.analysis-page h3,
+.analysis-page h4,
+.analysis-dialog h2 {
+    color: var(--analysis-ink);
+    margin-top: 0;
+}
+
+.analysis-page p {
+    color: var(--analysis-muted);
+}
+
+.analysis-page a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.analysis-page button:focus-visible,
+.analysis-page a:focus-visible,
+.analysis-page input:focus-visible,
+.analysis-page textarea:focus-visible {
+    outline: 3px solid rgba(232, 73, 29, 0.35);
+    outline-offset: 3px;
+}
+
+/* =========================
+   3. SIDEBAR
+   ========================= */
+
+.analysis-page .sidebar {
+    background: var(--analysis-ink);
+    color: #FBFAF6;
+    width: 248px;
+    min-height: 100vh;
+    padding: 28px 18px;
+    display: flex;
+    flex-direction: column;
+}
+
+.analysis-page .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #FBFAF6;
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    padding: 4px 10px 36px;
+}
+
+.analysis-page .brand-logo {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    background: var(--analysis-orange);
+    position: relative;
+    display: inline-block;
+}
+
+.analysis-page .brand-logo::after {
+    content: "";
+    position: absolute;
+    width: 11px;
+    height: 11px;
+    border: 2px solid #fff;
+    border-radius: 4px;
+    top: 7px;
+    left: 7px;
+}
+
+.analysis-page .navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.analysis-page .sidebar-label {
+    color: rgba(251, 250, 246, 0.48);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    padding: 0 12px;
+    margin: 8px 0 7px;
+    text-transform: uppercase;
+}
+
+.analysis-page .secondary-label {
+    margin-top: 30px;
+}
+
+.analysis-page .nav-item {
+    min-height: 46px;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: rgba(251, 250, 246, 0.72);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.analysis-page .nav-item:hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: #fff;
+}
+
+.analysis-page .nav-item.active {
+    background: #263B31;
+    color: #fff;
+    font-weight: 700;
+}
+
+.analysis-page .nav-icon {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    opacity: 0.7;
+}
+
+.analysis-page .nav-item small {
+    margin-left: auto;
+    font-size: 9px;
+    opacity: 0.55;
+}
+
+.analysis-page .nav-item.unavailable {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.analysis-page .sidebar-bottom {
+    margin-top: auto;
+    padding: 20px 10px 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: rgba(251, 250, 246, 0.45);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+}
+
+.analysis-page .note-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--analysis-mint);
+}
+
+/* =========================
+   4. MAIN CONTENT
+   ========================= */
+
+.analysis-page .main-content {
+    min-width: 0;
+    padding: 0 42px 36px;
+}
+
+.analysis-page .topbar {
+    min-height: 105px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    border-bottom: 1px solid var(--analysis-border);
+    margin-bottom: 30px;
+}
+
+.analysis-page .topbar h1 {
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: -0.8px;
+    margin: 5px 0 0;
+}
+
+.analysis-page .eyebrow {
+    display: block;
+    color: var(--analysis-muted);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.analysis-page .topbar-user {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+
+.analysis-page .user-avatar {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--analysis-mint);
+    font-weight: 800;
+}
+
+.analysis-page .user-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.analysis-page .user-summary strong {
+    font-size: 12px;
+}
+
+.analysis-page .user-summary span {
+    color: var(--analysis-muted);
+    font-size: 10px;
+}
+
+.analysis-page .logout-button {
+    border: 1px solid var(--analysis-border);
+    background: transparent;
+    border-radius: 10px;
+    padding: 9px 13px;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.analysis-page .logout-button:hover {
+    border-color: var(--analysis-orange);
+    color: var(--analysis-orange-dark);
+}
+
+.analysis-page .footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    border-top: 1px solid var(--analysis-border);
+    padding-top: 22px;
+    margin-top: 45px;
+    color: var(--analysis-muted);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+    letter-spacing: 0.8px;
+}
+
+/* =========================
+   5. LOADING / ERROR
+   ========================= */
+
+.analysis-page .state-panel {
+    min-height: 250px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 15px;
+}
+
+.analysis-page .loading-mark {
+    width: 28px;
+    height: 28px;
+    border: 3px solid rgba(16, 35, 28, 0.13);
+    border-top-color: var(--analysis-orange);
+    border-radius: 50%;
+    animation: analysis-spin 0.8s linear infinite;
+}
+
+@keyframes analysis-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.analysis-page .error-state {
+    background: var(--analysis-surface);
+    border-radius: var(--analysis-radius-lg);
+    padding: 35px;
+}
+
+.analysis-page .error-state h2 {
+    font-size: 22px;
+}
+
+.analysis-page .error-state p {
+    max-width: 500px;
+    line-height: 1.7;
+}
+
+/* =========================
+   6. ALERTS
+   ========================= */
+
+.analysis-page .analysis-alert-region {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.analysis-page .analysis-alert {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 14px 17px;
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.analysis-page .analysis-alert.success {
+    background: var(--analysis-success-bg);
+    color: var(--analysis-success);
+}
+
+.analysis-page .analysis-alert.warning {
+    background: var(--analysis-warning-bg);
+    color: var(--analysis-warning);
+}
+
+.analysis-page .analysis-alert.error {
+    background: var(--analysis-danger-bg);
+    color: var(--analysis-danger);
+}
+
+.analysis-page .alert-close {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 18px;
+}
+
+/* =========================
+   7. INTRO AND STEPS
+   ========================= */
+
+.analysis-page .analysis-intro {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 25px;
+    margin-bottom: 38px;
+}
+
+.analysis-page .analysis-intro h2 {
+    max-width: 650px;
+    font-size: clamp(30px, 4vw, 47px);
+    line-height: 1.08;
+    letter-spacing: -2px;
+    margin: 12px 0;
+}
+
+.analysis-page .analysis-intro h2 em {
+    color: var(--analysis-orange);
+    font-style: normal;
+}
+
+.analysis-page .analysis-intro p {
+    max-width: 640px;
+    font-size: 13px;
+    line-height: 1.8;
+    margin-bottom: 0;
+}
+
+.analysis-page .analysis-step-indicator {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-shrink: 0;
+    padding-bottom: 5px;
+}
+
+.analysis-page .analysis-step {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #879189;
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.analysis-page .analysis-step > span {
+    width: 25px;
+    height: 25px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--analysis-border);
+    border-radius: 50%;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+}
+
+.analysis-page .analysis-step.active {
+    color: var(--analysis-ink);
+    font-weight: 700;
+}
+
+.analysis-page .analysis-step.active > span {
+    background: var(--analysis-ink);
+    border-color: var(--analysis-ink);
+    color: white;
+}
+
+.analysis-page .analysis-step.completed > span {
+    background: var(--analysis-mint);
+    border-color: var(--analysis-mint);
+    color: var(--analysis-ink);
+}
+
+.analysis-page .step-divider {
+    width: 18px;
+    height: 1px;
+    background: var(--analysis-border);
+}
+
+/* =========================
+   8. SECTION HEADINGS
+   ========================= */
+
+.analysis-page .analysis-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 15px;
+    margin-bottom: 19px;
+}
+
+.analysis-page .analysis-section-heading h2 {
+    font-size: 25px;
+    letter-spacing: -0.8px;
+    margin: 6px 0 0;
+}
+
+.analysis-page .analysis-section-heading h3 {
+    font-size: 21px;
+    letter-spacing: -0.6px;
+    margin: 6px 0 0;
+}
+
+.analysis-page .section-index {
+    color: var(--analysis-muted);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+}
+
+/* =========================
+   9. INPUT GRID AND PANELS
+   ========================= */
+
+.analysis-page .analysis-input-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.35fr);
+    gap: 16px;
+    align-items: stretch;
+}
+
+.analysis-page .analysis-panel {
+    min-width: 0;
+    padding: 25px;
+    background: var(--analysis-surface);
+    border: 1px solid rgba(16, 35, 28, 0.055);
+    border-radius: var(--analysis-radius-lg);
+    box-shadow: var(--analysis-shadow);
+}
+
+.analysis-page .panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.analysis-page .panel-heading > div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.analysis-page .panel-heading h3 {
+    font-size: 16px;
+    letter-spacing: -0.3px;
+    margin: 0;
+}
+
+.analysis-page .panel-index {
+    width: 27px;
+    height: 27px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: var(--analysis-mint);
+    color: var(--analysis-ink);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+}
+
+.analysis-page .panel-description {
+    font-size: 11px;
+    line-height: 1.7;
+    margin: 0 0 20px;
+}
+
+.analysis-page .text-link {
+    color: var(--analysis-orange-dark);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.analysis-page .text-link:hover {
+    text-decoration: underline;
+}
+
+.analysis-page .required-label,
+.analysis-page .readonly-label {
+    color: var(--analysis-orange-dark);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+}
+
+/* =========================
+   10. CV LIST
+   ========================= */
+
+.analysis-page .analysis-cv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.analysis-page .cv-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 15px;
+    background: #fff;
+    border: 1px solid var(--analysis-border);
+    border-radius: 14px;
+    cursor: pointer;
+    transition: border-color 0.2s ease,
+                background 0.2s ease;
+}
+
+.analysis-page .cv-option:hover:not(.disabled) {
+    border-color: var(--analysis-orange);
+}
+
+.analysis-page .cv-option.selected {
+    background: #FFF2EC;
+    border-color: var(--analysis-orange);
+}
+
+.analysis-page .cv-option.disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+    background: #F0EFEA;
+}
+
+.analysis-page .cv-option input {
+    margin-top: 3px;
+    accent-color: var(--analysis-orange);
+}
+
+.analysis-page .cv-option-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.analysis-page .cv-option-name {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.analysis-page .cv-option-meta {
+    display: block;
+    margin-top: 5px;
+    color: var(--analysis-muted);
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.analysis-page .cv-option-status {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 4px 7px;
+    border-radius: 6px;
+    background: var(--analysis-success-bg);
+    color: var(--analysis-success);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+}
+
+.analysis-page .cv-option-status.failed {
+    background: var(--analysis-danger-bg);
+    color: var(--analysis-danger);
+}
+
+.analysis-page .cv-option-status.pending {
+    background: var(--analysis-warning-bg);
+    color: var(--analysis-warning);
+}
+
+.analysis-page .selected-cv-summary {
+    margin-top: 17px;
+    padding: 15px;
+    border-radius: 13px;
+    background: var(--analysis-mint);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.analysis-page .summary-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+    letter-spacing: 0.8px;
+}
+
+.analysis-page .selected-cv-summary strong {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.analysis-page .selected-cv-summary > span:last-child {
+    color: var(--analysis-muted);
+    font-size: 10px;
+}
+
+/* =========================
+   11. EMPTY / LOADING / ERROR
+   ========================= */
+
+.analysis-page .inline-loading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 0;
+    color: var(--analysis-muted);
+    font-size: 12px;
+}
+
+.analysis-page .inline-loading .loading-mark {
+    width: 19px;
+    height: 19px;
+    border-width: 2px;
+}
+
+.analysis-page .analysis-empty-state {
+    padding: 28px 15px;
+    text-align: center;
+    border: 1px dashed var(--analysis-border);
+    border-radius: 15px;
+}
+
+.analysis-page .empty-symbol {
+    width: 43px;
+    height: 43px;
+    margin: 0 auto 12px;
+    display: grid;
+    place-items: center;
+    border-radius: 13px;
+    background: var(--analysis-peach);
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 700;
+    font-size: 12px;
+}
+
+.analysis-page .analysis-empty-state h4 {
+    font-size: 14px;
+    margin-bottom: 7px;
+}
+
+.analysis-page .analysis-empty-state p {
+    font-size: 11px;
+    line-height: 1.7;
+}
+
+.analysis-page .inline-error {
+    padding: 15px;
+    border-radius: 12px;
+    background: var(--analysis-danger-bg);
+    color: var(--analysis-danger);
+    font-size: 11px;
+}
+
+.analysis-page .inline-error p {
+    color: inherit;
+}
+
+/* =========================
+   12. FORM FIELDS
+   ========================= */
+
+.analysis-page .form-field {
+    margin-bottom: 22px;
+}
+
+.analysis-page .form-field label {
+    display: block;
+    margin-bottom: 9px;
+    color: var(--analysis-ink);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.analysis-page .required-mark {
+    color: var(--analysis-orange);
+}
+
+.analysis-page .form-field input,
+.analysis-page .form-field textarea {
+    width: 100%;
+    padding: 13px 15px;
+    border: 1px solid var(--analysis-border);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--analysis-ink);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+.analysis-page .form-field input::placeholder,
+.analysis-page .form-field textarea::placeholder {
+    color: #A0A8A1;
+}
+
+.analysis-page .form-field input:focus,
+.analysis-page .form-field textarea:focus {
+    border-color: var(--analysis-orange);
+    box-shadow: 0 0 0 3px rgba(232, 73, 29, 0.09);
+}
+
+.analysis-page .form-field input.invalid,
+.analysis-page .form-field textarea.invalid {
+    border-color: var(--analysis-danger);
+}
+
+.analysis-page .form-field textarea {
+    min-height: 245px;
+    resize: vertical;
+    line-height: 1.7;
+}
+
+.analysis-page .field-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 7px;
+}
+
+.analysis-page .character-counter {
+    flex-shrink: 0;
+    color: #879189;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+}
+
+.analysis-page .field-error {
+    color: var(--analysis-danger);
+    font-size: 10px;
+}
+
+.analysis-page .field-hint {
+    margin: 9px 0 0;
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+/* =========================
+   13. BUTTONS
+   ========================= */
+
+.analysis-page .primary-button,
+.analysis-page .secondary-button {
+    min-height: 43px;
+    padding: 11px 17px;
+    border-radius: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease,
+                transform 0.2s ease,
+                border-color 0.2s ease;
+}
+
+.analysis-page .primary-button {
+    border: 1px solid var(--analysis-orange);
+    background: var(--analysis-orange);
+    color: #fff;
+}
+
+.analysis-page .primary-button:hover:not(:disabled) {
+    background: var(--analysis-orange-dark);
+    border-color: var(--analysis-orange-dark);
+    transform: translateY(-1px);
+}
+
+.analysis-page .primary-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.analysis-page .secondary-button {
+    border: 1px solid var(--analysis-border);
+    background: transparent;
+    color: var(--analysis-ink);
+}
+
+.analysis-page .secondary-button:hover {
+    border-color: var(--analysis-ink);
+}
+
+.analysis-page .link-button {
+    text-decoration: none;
+}
+
+/* =========================
+   14. READINESS PANEL
+   ========================= */
+
+.analysis-page .readiness-panel {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 25px;
+    margin-top: 18px;
+    padding: 28px;
+    border-radius: var(--analysis-radius-lg);
+    background: var(--analysis-ink);
+    color: #FBFAF6;
+}
+
+.analysis-page .readiness-content {
+    min-width: 0;
+}
+
+.analysis-page .readiness-content .eyebrow {
+    color: var(--analysis-mint);
+}
+
+.analysis-page .readiness-content h3 {
+    margin: 8px 0;
+    color: #fff;
+    font-size: 24px;
+    letter-spacing: -0.8px;
+}
+
+.analysis-page .readiness-content > p {
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 11px;
+}
+
+.analysis-page .readiness-checklist {
+    list-style: none;
+    padding: 0;
+    margin: 19px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px 22px;
+}
+
+.analysis-page .check-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 10px;
+}
+
+.analysis-page .check-icon {
+    width: 15px;
+    height: 15px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.analysis-page .check-item.completed {
+    color: #fff;
+}
+
+.analysis-page .check-item.completed .check-icon {
+    border-color: var(--analysis-mint);
+    background: var(--analysis-mint);
+    position: relative;
+}
+
+.analysis-page .check-item.completed .check-icon::after {
+    content: "✓";
+    position: absolute;
+    color: var(--analysis-ink);
+    font-size: 10px;
+    font-weight: 800;
+    top: -1px;
+    left: 2px;
+}
+
+.analysis-page .readiness-action {
+    width: 225px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.analysis-page .readiness-status {
+    color: var(--analysis-peach);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+    text-align: center;
+}
+
+.analysis-page .readiness-action p {
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 9px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+/* =========================
+   15. PROCESSING
+   ========================= */
+
+.analysis-page .processing-hero {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 30px;
+    margin-bottom: 18px;
+    border-radius: var(--analysis-radius-lg);
+    background: var(--analysis-ink);
+}
+
+.analysis-page .processing-indicator {
+    width: 55px;
+    height: 55px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 50%;
+}
+
+.analysis-page .processing-indicator span {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--analysis-orange);
+    box-shadow: 0 0 0 7px rgba(232, 73, 29, 0.17);
+    animation: analysis-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes analysis-pulse {
+    50% {
+        box-shadow: 0 0 0 13px rgba(232, 73, 29, 0.04);
+    }
+}
+
+.analysis-page .processing-hero .eyebrow {
+    color: var(--analysis-mint);
+}
+
+.analysis-page .processing-hero h3 {
+    color: white;
+    font-size: 23px;
+    margin: 7px 0;
+}
+
+.analysis-page .processing-hero p {
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 11px;
+    margin-bottom: 0;
+}
+
+/* =========================
+   16. TASK LIST
+   ========================= */
+
+.analysis-page .task-panel {
+    margin-bottom: 17px;
+}
+
+.analysis-page .status-label {
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: var(--analysis-warning-bg);
+    color: var(--analysis-warning);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+}
+
+.analysis-page .status-label.completed {
+    background: var(--analysis-success-bg);
+    color: var(--analysis-success);
+}
+
+.analysis-page .status-label.failed {
+    background: var(--analysis-danger-bg);
+    color: var(--analysis-danger);
+}
+
+.analysis-page .analysis-task-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.analysis-page .task-item {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--analysis-border);
+}
+
+.analysis-page .task-item:last-child {
+    border-bottom: 0;
+}
+
+.analysis-page .task-icon {
+    width: 29px;
+    height: 29px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: #EEEDE7;
+    color: var(--analysis-muted);
+    font-size: 11px;
+}
+
+.analysis-page .task-item.completed .task-icon {
+    background: var(--analysis-success-bg);
+    color: var(--analysis-success);
+}
+
+.analysis-page .task-item.failed .task-icon {
+    background: var(--analysis-danger-bg);
+    color: var(--analysis-danger);
+}
+
+.analysis-page .task-item.running .task-icon {
+    background: var(--analysis-warning-bg);
+    color: var(--analysis-warning);
+}
+
+.analysis-page .task-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.analysis-page .task-content strong {
+    display: block;
+    font-size: 11px;
+}
+
+.analysis-page .task-content small {
+    display: block;
+    margin-top: 4px;
+    color: var(--analysis-muted);
+    font-size: 10px;
+}
+
+.analysis-page .task-status {
+    flex-shrink: 0;
+    color: var(--analysis-muted);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px;
+}
+
+/* =========================
+   17. SNAPSHOT
+   ========================= */
+
+.analysis-page .snapshot-panel {
+    margin-bottom: 18px;
+}
+
+.analysis-page .snapshot-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+.analysis-page .snapshot-item,
+.analysis-page .snapshot-jd {
+    padding: 14px;
+    border-radius: 12px;
+    background: #F0EFEA;
+}
+
+.analysis-page .snapshot-item span,
+.analysis-page .snapshot-jd > span {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--analysis-muted);
+    font-size: 10px;
+}
+
+.analysis-page .snapshot-item strong {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+}
+
+.analysis-page .snapshot-jd {
+    margin-top: 12px;
+}
+
+.analysis-page .snapshot-jd p {
+    max-height: 220px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 11px;
+    line-height: 1.7;
+    margin-bottom: 0;
+}
+
+.analysis-page .processing-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.analysis-page .processing-actions p {
+    max-width: 600px;
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+/* =========================
+   18. TIMEOUT
+   ========================= */
+
+.analysis-page .timeout-panel {
+    margin-top: 18px;
+    padding: 23px;
+    border: 1px solid rgba(166, 107, 19, 0.2);
+    border-radius: var(--analysis-radius-md);
+    background: var(--analysis-warning-bg);
+}
+
+.analysis-page .timeout-panel h3 {
+    font-size: 17px;
+    margin-bottom: 8px;
+}
+
+.analysis-page .timeout-panel p {
+    font-size: 11px;
+    line-height: 1.7;
+}
+
+.analysis-page .timeout-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+/* =========================
+   19. REPORT OVERVIEW
+   ========================= */
+
+.analysis-page .report-overview {
+    display: grid;
+    grid-template-columns: 0.8fr 1.2fr;
+    gap: 16px;
+    margin-bottom: 35px;
+}
+
+.analysis-page .report-score-card {
+    padding: 30px;
+    border-radius: var(--analysis-radius-lg);
+    background: var(--analysis-orange);
+    color: white;
+}
+
+.analysis-page .report-score-card .eyebrow {
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.analysis-page .report-score-value {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    margin: 20px 0 10px;
+}
+
+.analysis-page .report-score-value strong {
+    font-family: "JetBrains Mono", monospace;
+    font-size: clamp(48px, 6vw, 70px);
+    line-height: 1;
+    color: white;
+}
+
+.analysis-page .report-score-value span {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 14px;
+}
+
+.analysis-page .score-description {
+    display: block;
+    color: white;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.analysis-page .report-score-card > p {
+    margin-top: 24px;
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+.analysis-page .report-summary-card {
+    padding: 30px;
+    border-radius: var(--analysis-radius-lg);
+    background: var(--analysis-surface);
+    box-shadow: var(--analysis-shadow);
+}
+
+.analysis-page .report-summary-card h3 {
+    font-size: 23px;
+    margin: 12px 0;
+}
+
+.analysis-page .report-summary-card > p {
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+.analysis-page .report-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 25px;
+    padding-top: 18px;
+    border-top: 1px solid var(--analysis-border);
+}
+
+.analysis-page .report-meta div {
+    min-width: 0;
+}
+
+.analysis-page .report-meta span {
+    display: block;
+    color: var(--analysis-muted);
+    font-size: 10px;
+    margin-bottom: 5px;
+}
+
+.analysis-page .report-meta strong {
+    display: block;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+/* =========================
+   20. REPORT SECTIONS
+   ========================= */
+
+.analysis-page .report-section {
+    margin-top: 34px;
+}
+
+.analysis-page .score-breakdown-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 13px;
+}
+
+.analysis-page .score-component {
+    padding: 20px;
+    border-radius: var(--analysis-radius-md);
+    background: var(--analysis-surface);
+    box-shadow: var(--analysis-shadow);
+}
+
+.analysis-page .score-component > span {
+    display: block;
+    min-height: 32px;
+    color: var(--analysis-muted);
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.analysis-page .score-component strong {
+    display: block;
+    margin: 12px 0;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 26px;
+}
+
+.analysis-page .score-track {
+    width: 100%;
+    height: 5px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: #E8E6DF;
+}
+
+.analysis-page .score-track span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--analysis-orange);
+}
+
+/* =========================
+   21. SKILLS
+   ========================= */
+
+.analysis-page .skills-report-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.analysis-page .skills-report-grid .panel-heading > span {
+    min-width: 25px;
+    height: 25px;
+    padding: 0 7px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--analysis-mint);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+}
+
+.analysis-page .skill-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.analysis-page .skill-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 11px;
+    border-radius: 8px;
+    background: var(--analysis-success-bg);
+    color: var(--analysis-success);
+    font-size: 10px;
+    overflow-wrap: anywhere;
+}
+
+.analysis-page .skill-tag.missing {
+    background: var(--analysis-danger-bg);
+    color: var(--analysis-danger);
+}
+
+/* =========================
+   22. ATS
+   ========================= */
+
+.analysis-page .ats-results {
+    display: flex;
+    flex-direction: column;
+}
+
+.analysis-page .ats-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--analysis-border);
+}
+
+.analysis-page .ats-item:last-child {
+    border-bottom: 0;
+}
+
+.analysis-page .ats-indicator {
+    width: 9px;
+    height: 9px;
+    margin-top: 5px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--analysis-success);
+}
+
+.analysis-page .ats-item.warning .ats-indicator {
+    background: var(--analysis-warning);
+}
+
+.analysis-page .ats-item.failed .ats-indicator {
+    background: var(--analysis-danger);
+}
+
+.analysis-page .ats-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.analysis-page .ats-content strong {
+    display: block;
+    font-size: 11px;
+}
+
+.analysis-page .ats-content p {
+    font-size: 10px;
+    line-height: 1.6;
+    margin: 5px 0 0;
+}
+
+/* =========================
+   23. SUGGESTIONS
+   ========================= */
+
+.analysis-page .suggestions-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.analysis-page .suggestion-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 13px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--analysis-border);
+}
+
+.analysis-page .suggestion-item:last-child {
+    border-bottom: 0;
+}
+
+.analysis-page .suggestion-number {
+    width: 27px;
+    height: 27px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: var(--analysis-peach);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+}
+
+.analysis-page .suggestion-content {
+    min-width: 0;
+}
+
+.analysis-page .suggestion-content strong {
+    display: block;
+    font-size: 12px;
+}
+
+.analysis-page .suggestion-content p {
+    font-size: 11px;
+    line-height: 1.7;
+    margin: 6px 0 0;
+}
+
+/* =========================
+   24. EMPTY HINT
+   ========================= */
+
+.analysis-page .empty-hint {
+    padding: 18px 0;
+    color: var(--analysis-muted);
+    font-size: 11px;
+    line-height: 1.7;
+}
+
+/* =========================
+   25. REPORT ACTIONS
+   ========================= */
+
+.analysis-page .report-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-top: 35px;
+    padding: 27px;
+    border-radius: var(--analysis-radius-lg);
+    background: var(--analysis-mint);
+}
+
+.analysis-page .report-actions h3 {
+    margin: 7px 0;
+    font-size: 21px;
+}
+
+.analysis-page .report-actions p {
+    max-width: 520px;
+    font-size: 11px;
+    line-height: 1.7;
+    margin-bottom: 0;
+}
+
+.analysis-page .report-action-buttons {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+/* =========================
+   26. DIALOGS
+   ========================= */
+
+.analysis-dialog,
+.analysis-page .logout-dialog {
+    width: min(440px, calc(100% - 30px));
+    max-width: none;
+    padding: 0;
+    border: 1px solid var(--analysis-border);
+    border-radius: 22px;
+    background: var(--analysis-surface);
+    color: var(--analysis-ink);
+    box-shadow: 0 25px 80px rgba(16, 35, 28, 0.2);
+}
+
+.analysis-dialog::backdrop,
+.analysis-page .logout-dialog::backdrop {
+    background: rgba(16, 35, 28, 0.55);
+    backdrop-filter: blur(4px);
+}
+
+.analysis-dialog .dialog-content,
+.analysis-page .logout-dialog .dialog-content {
+    padding: 30px;
+}
+
+.analysis-dialog h2,
+.analysis-page .logout-dialog h2 {
+    font-size: 23px;
+    letter-spacing: -0.7px;
+    margin: 12px 0;
+}
+
+.analysis-dialog p,
+.analysis-page .logout-dialog p {
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+.analysis-dialog .dialog-actions,
+.analysis-page .logout-dialog .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    margin-top: 23px;
+}
+
+.analysis-dialog .dialog-error {
+    color: var(--analysis-danger);
+}
+
+/* =========================
+   27. RESPONSIVE
+   ========================= */
+
+@media (max-width: 1200px) {
+    .analysis-page .main-content {
+        padding-left: 28px;
+        padding-right: 28px;
+    }
+
+    .analysis-page .analysis-intro {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .analysis-page .score-breakdown-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .analysis-page .sidebar {
+        width: 210px;
+    }
+
+    .analysis-page .analysis-input-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .analysis-page .report-overview {
+        grid-template-columns: 1fr;
+    }
+
+    .analysis-page .readiness-panel {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .analysis-page .readiness-action {
+        width: 100%;
+        max-width: 350px;
+    }
+}
+
+@media (max-width: 650px) {
+    .analysis-page .main-content {
+        padding: 0 16px 25px;
+    }
+
+    .analysis-page .topbar {
+        min-height: 85px;
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 18px 0;
+    }
+
+    .analysis-page .topbar-user {
+        width: 100%;
+    }
+
+    .analysis-page .user-summary {
+        flex: 1;
+    }
+
+    .analysis-page .analysis-intro h2 {
+        font-size: 32px;
+    }
+
+    .analysis-page .analysis-step-indicator {
+        width: 100%;
+        justify-content: space-between;
+        gap: 5px;
+    }
+
+    .analysis-page .analysis-step {
+        font-size: 9px;
+    }
+
+    .analysis-page .step-divider {
+        width: 10px;
+    }
+
+    .analysis-page .analysis-panel {
+        padding: 19px;
+        border-radius: 19px;
+    }
+
+    .analysis-page .snapshot-grid,
+    .analysis-page .skills-report-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .analysis-page .score-breakdown-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+    }
+
+    .analysis-page .score-component {
+        padding: 14px;
+    }
+
+    .analysis-page .readiness-panel {
+        padding: 21px;
+    }
+
+    .analysis-page .readiness-checklist {
+        flex-direction: column;
+        gap: 11px;
+    }
+
+    .analysis-page .report-actions {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 21px;
+    }
+
+    .analysis-page .report-action-buttons {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .analysis-page .processing-actions {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .analysis-page .footer {
+        flex-direction: column;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .analysis-page *,
+    .analysis-dialog * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}
