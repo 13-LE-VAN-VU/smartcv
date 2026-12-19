@@ -70,11 +70,11 @@ class AnalysisHistoryServiceTest {
         var response = service.getHistory(userId, 0, 10);
 
         assertEquals(1, response.items().size());
-        assertEquals(15L, response.items().getFirst().analysisId());
-        assertEquals("COMPLETED", response.items().getFirst().status());
-        assertEquals(new BigDecimal("82.50"), response.items().getFirst().totalScore());
-        assertEquals("backend-developer.pdf", response.items().getFirst().cvFileName());
-        assertEquals("Java Backend Developer", response.items().getFirst().jobTitle());
+        assertEquals(15L, response.items().get(0).analysisId());
+        assertEquals("COMPLETED", response.items().get(0).status());
+        assertEquals(new BigDecimal("82.50"), response.items().get(0).totalScore());
+        assertEquals("backend-developer.pdf", response.items().get(0).cvFileName());
+        assertEquals("Java Backend Developer", response.items().get(0).jobTitle());
         assertEquals(1, response.totalElements());
         assertTrue(response.first());
         assertTrue(response.last());
