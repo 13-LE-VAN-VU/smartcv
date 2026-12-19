@@ -7,6 +7,7 @@ import jakarta.persistence.LockModeType;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -22,6 +23,8 @@ public interface AnalysisRepository
     List<Analysis> findAllByUser_IdOrderByCreatedAtDesc(Long userId);
 
     // Lấy lịch sử phân tích có phân trang, mới nhất trước.
+    // Nạp CV theo quan hệ to-one để tránh truy vấn riêng từng dòng.
+    @EntityGraph(attributePaths = "cv")
     Page<Analysis> findAllByUser_IdOrderByCreatedAtDescIdDesc(
             Long userId,
             Pageable pageable
