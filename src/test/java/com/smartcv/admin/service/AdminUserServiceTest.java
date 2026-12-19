@@ -67,7 +67,7 @@ class AdminUserServiceTest {
         );
 
         assertEquals(1, result.getTotalElements());
-        assertEquals(USER_ID, result.getContent().getFirst().id());
+        assertEquals(USER_ID, result.getContent().get(0).id());
         assertEquals("user01", result.getContent().getFirst().username());
         assertEquals(UserRole.USER, result.getContent().getFirst().role());
         assertEquals(UserStatus.ACTIVE, result.getContent().getFirst().status());
