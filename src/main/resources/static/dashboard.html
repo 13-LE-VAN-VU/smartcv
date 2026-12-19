@@ -51,11 +51,10 @@
 
             <div class="sidebar-label secondary-label">Cá nhân</div>
 
-            <button class="nav-item unavailable" type="button" disabled>
+            <a class="nav-item" href="#accountSection">
                 <span class="nav-icon">05</span>
                 <span>Thông tin tài khoản</span>
-                <small>Sắp có</small>
-            </button>
+            </a>
         </nav>
 
         <div class="sidebar-bottom">
@@ -221,7 +220,7 @@
             </section>
 
             <!-- ACCOUNT -->
-            <section class="account-section">
+            <section class="account-section" id="accountSection">
 
                 <div class="account-heading">
                     <div>
@@ -236,25 +235,104 @@
                 </div>
 
                 <div class="account-grid">
+
+                    <!-- HỌ VÀ TÊN: CHỨC NĂNG U01 -->
+                    <div class="account-item account-full-name">
+                        <span>Họ và tên</span>
+
+                        <strong id="accountFullName">
+                            Chưa cập nhật
+                        </strong>
+
+                        <form id="fullNameForm" class="full-name-form" novalidate>
+
+                            <label class="sr-only" for="fullNameInput">
+                                Họ và tên mới
+                            </label>
+
+                            <input
+                                    id="fullNameInput"
+                                    name="fullName"
+                                    type="text"
+                                    maxlength="100"
+                                    autocomplete="name"
+                                    placeholder="Nhập họ và tên"
+                                    hidden
+                                    disabled
+                            >
+
+                            <p
+                                    id="fullNameError"
+                                    class="profile-message error"
+                                    role="alert"
+                                    hidden
+                            ></p>
+
+                            <p
+                                    id="fullNameStatus"
+                                    class="profile-message success"
+                                    role="status"
+                                    hidden
+                            ></p>
+
+                            <div class="profile-actions">
+
+                                <button
+                                        type="button"
+                                        id="editFullNameButton"
+                                        class="secondary-button"
+                                >
+                                    Chỉnh sửa
+                                </button>
+
+                                <button
+                                        type="submit"
+                                        id="saveFullNameButton"
+                                        class="primary-button"
+                                        hidden
+                                        disabled
+                                >
+                                    Lưu
+                                </button>
+
+                                <button
+                                        type="button"
+                                        id="cancelFullNameButton"
+                                        class="secondary-button"
+                                        hidden
+                                        disabled
+                                >
+                                    Hủy
+                                </button>
+
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- USERNAME: CHỈ HIỂN THỊ -->
                     <div class="account-item">
                         <span>Tên người dùng</span>
                         <strong id="accountUsername">—</strong>
                     </div>
 
+                    <!-- EMAIL: CHỈ HIỂN THỊ -->
                     <div class="account-item">
                         <span>Email</span>
                         <strong id="accountEmail">—</strong>
                     </div>
 
+                    <!-- ROLE: CHỈ HIỂN THỊ -->
                     <div class="account-item">
                         <span>Vai trò</span>
                         <strong id="accountRole">—</strong>
                     </div>
 
+                    <!-- ACCOUNT ID: CHỈ HIỂN THỊ -->
                     <div class="account-item">
                         <span>Mã tài khoản</span>
                         <strong id="accountId">—</strong>
                     </div>
+
                 </div>
             </section>
 
@@ -270,6 +348,7 @@
 <!-- LOGOUT DIALOG -->
 <dialog id="logoutDialog" class="logout-dialog">
     <div class="dialog-content">
+
         <span class="eyebrow">XÁC NHẬN</span>
 
         <h2>Đăng xuất khỏi tài khoản?</h2>
@@ -282,20 +361,32 @@
         <p id="logoutError" class="dialog-error" hidden></p>
 
         <div class="dialog-actions">
-            <button type="button" id="cancelLogoutButton" class="secondary-button">
+
+            <button
+                    type="button"
+                    id="cancelLogoutButton"
+                    class="secondary-button"
+            >
                 Ở lại
             </button>
 
-            <button type="button" id="confirmLogoutButton" class="primary-button">
+            <button
+                    type="button"
+                    id="confirmLogoutButton"
+                    class="primary-button"
+            >
                 Đăng xuất
             </button>
+
         </div>
     </div>
 </dialog>
 
+<!-- JAVASCRIPT -->
 <script src="/js/csrf.js"></script>
 <script src="/js/auth-common.js"></script>
 <script src="/js/auth-state.js"></script>
 <script src="/js/dashboard.js"></script>
+
 </body>
 </html>

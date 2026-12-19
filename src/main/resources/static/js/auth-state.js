@@ -68,6 +68,26 @@
     }
 
     /**
+     * Đồng bộ thông tin người dùng sau khi Backend cập nhật hồ sơ.
+     * Chỉ chấp nhận cập nhật khi phiên hiện tại đã xác thực.
+     */
+    function updateUser(updatedUser) {
+        if (state.status !== STATUS.AUTHENTICATED || !state.user || !updatedUser) {
+            return false;
+        }
+
+        if (Number(updatedUser.id) !== Number(state.user.id)) {
+            return false;
+        }
+
+        setState(STATUS.AUTHENTICATED, {
+            ...state.user,
+            ...updatedUser
+        });
+        return true;
+    }
+
+    /**
      * Chuẩn hóa lỗi để lưu vào trạng thái.
      */
     function normalizeError(error) {
@@ -224,6 +244,7 @@
         getState,
         subscribe,
         checkSession,
+        updateUser,
         logout
     });
 

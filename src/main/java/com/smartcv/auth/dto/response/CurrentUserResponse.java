@@ -1,20 +1,21 @@
 package com.smartcv.auth.dto.response;
 
-import com.smartcv.security.CustomUserDetails;
+import com.smartcv.persistence.entity.account.User;
 
 public record CurrentUserResponse(
         Long id,
+        String fullName,
         String username,
         String email,
         String role
 ) {
-
-    public static CurrentUserResponse from(CustomUserDetails userDetails) {
+    public static CurrentUserResponse from(User user) {
         return new CurrentUserResponse(
-                userDetails.getUserId(),
-                userDetails.getUsername(),
-                userDetails.getEmail(),
-                userDetails.getRole()
+                user.getId(),
+                user.getFullName(),
+                user.getUsername(),
+                user.getEmail(),
+                user.getRole().name()
         );
     }
 }

@@ -582,6 +582,83 @@ button:disabled {
     font: 600 13px var(--font-mono);
 }
 
+
+
+/* 10.1 PROFILE: chỉ cho phép sửa họ và tên */
+.account-full-name {
+    grid-column: span 2;
+}
+
+.account-full-name > strong {
+    margin-bottom: 12px;
+    font-family: var(--font-main);
+    font-size: 18px;
+}
+
+.full-name-form {
+    display: grid;
+    gap: 8px;
+}
+
+.full-name-form input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 13px;
+    border: 1.5px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-white);
+    color: var(--color-ink);
+    font: 500 14px var(--font-main);
+}
+
+.full-name-form input:disabled {
+    background: #F3F1EA;
+    color: var(--color-muted);
+    cursor: not-allowed;
+}
+
+.full-name-form input:focus-visible {
+    outline: 3px solid rgb(232 73 29 / 25%);
+    border-color: var(--color-ink);
+}
+
+.profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.profile-actions button {
+    min-height: 38px;
+}
+
+.profile-message {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.profile-message.error {
+    color: var(--color-orange-dark);
+}
+
+.profile-message.success {
+    color: #1D4A36;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
 /* 11. FOOTER */
 .footer {
     display: flex;
@@ -733,6 +810,10 @@ button:disabled {
 
     .account-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .account-full-name {
+        grid-column: 1 / -1;
     }
 }
 
