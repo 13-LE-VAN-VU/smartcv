@@ -3,7 +3,9 @@ package com.smartcv.analysis.controller;
 import com.smartcv.analysis.dto.AnalysisCreateRequest;
 import com.smartcv.analysis.dto.AnalysisCreateResponse;
 import com.smartcv.analysis.dto.AnalysisDetailResponse;
+import com.smartcv.analysis.dto.AnalysisHistoryResponse;
 import com.smartcv.analysis.service.AnalysisDetailService;
+import com.smartcv.analysis.service.AnalysisHistoryService;
 import com.smartcv.analysis.service.AnalysisService;
 import com.smartcv.security.CustomUserDetails;
 
@@ -20,13 +22,35 @@ public class AnalysisController {
 
     private final AnalysisService analysisService;
     private final AnalysisDetailService analysisDetailService;
+    private final AnalysisHistoryService analysisHistoryService;
 
     public AnalysisController(
             AnalysisService analysisService,
-            AnalysisDetailService analysisDetailService
+            AnalysisDetailService analysisDetailService,
+            AnalysisHistoryService analysisHistoryService
     ) {
         this.analysisService = analysisService;
         this.analysisDetailService = analysisDetailService;
+        this.analysisHistoryService = analysisHistoryService;
+    }
+
+    /**
+     * Lấy lịch sử phân tích của người dùng hiện tại, có phân trang.
+     * User ID luôn lấy từ principal, không nhận từ client.
+     */
+    @GetMapping
+    public ResponseEntity<AnalysisHistoryResponse> getAnalysisHistory(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        return ResponseEntity.ok(
+                analysisHistoryService.getHistory(
+                        userDetails.getUserId(),
+                        page,
+                        size
+                )
+        );
     }
 
     /**
