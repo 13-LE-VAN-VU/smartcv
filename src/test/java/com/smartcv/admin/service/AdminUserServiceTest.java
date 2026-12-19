@@ -68,10 +68,10 @@ class AdminUserServiceTest {
 
         assertEquals(1, result.getTotalElements());
         assertEquals(USER_ID, result.getContent().get(0).id());
-        assertEquals("user01", result.getContent().getFirst().username());
-        assertEquals(UserRole.USER, result.getContent().getFirst().role());
-        assertEquals(UserStatus.ACTIVE, result.getContent().getFirst().status());
-        assertFalse(result.getContent().getFirst().toString().contains("hash"));
+        assertEquals("user01", result.getContent().get(0).username());
+        assertEquals(UserRole.USER, result.getContent().get(0).role());
+        assertEquals(UserStatus.ACTIVE, result.getContent().get(0).status());
+        assertFalse(result.getContent().get(0).toString().contains("hash"));
         verify(userRepository).searchAdminUsers("nguyen", null,
                 PageRequest.of(0, 20, Sort.by(Sort.Order.desc("createdAt"))));
     }
