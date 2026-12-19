@@ -2212,7 +2212,7 @@
             return;
         }
 
-        if (!/^\\d+$/.test(analysisId) || Number(analysisId) <= 0) {
+        if (!/^\d+$/.test(analysisId) || Number(analysisId) <= 0) {
             showAlert("Mã lượt phân tích không hợp lệ.", "error");
             return;
         }
