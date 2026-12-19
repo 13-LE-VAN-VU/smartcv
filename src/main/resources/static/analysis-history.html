@@ -138,7 +138,7 @@
                             <th>THỜI GIAN</th>
                             <th>TRẠNG THÁI</th>
                             <th>ĐIỂM PHÙ HỢP</th>
-                            <th></th>
+                            <th>THAO TÁC</th>
                         </tr>
                         </thead>
                         <tbody id="historyTableBody"></tbody>
@@ -153,7 +153,7 @@
                     </div>
                 </footer>
             </section>
-            <p class="history-note">Lịch sử chỉ hiển thị các lượt phân tích thuộc tài khoản đang đăng nhập. Chức năng xóa lịch sử chưa nằm trong phạm vi này.</p>
+            <p class="history-note">Dữ liệu báo cáo và kết quả riêng của lượt phân tích sẽ bị xóa vĩnh viễn. CV gốc và dữ liệu dùng chung của hệ thống vẫn được giữ lại.</p>
         </div>
     </main>
 </div>
@@ -166,6 +166,18 @@
         <div class="dialog-actions">
             <button type="button" id="cancelLogoutButton" class="secondary-button">Hủy</button>
             <button type="button" id="confirmLogoutButton" class="primary-button">Đăng xuất</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="deleteDialog" class="history-dialog">
+    <form method="dialog">
+        <h2>Xóa lượt phân tích?</h2>
+        <p id="deleteMessage">Thao tác này không thể hoàn tác.</p>
+        <p id="deleteError" class="dialog-error" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" id="cancelDeleteButton" class="secondary-button">Hủy</button>
+            <button type="button" id="confirmDeleteButton" class="danger-button">Xóa lượt phân tích</button>
         </div>
     </form>
 </dialog>

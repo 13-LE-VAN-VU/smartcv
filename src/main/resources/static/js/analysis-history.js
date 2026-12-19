@@ -33,10 +33,22 @@
         logoutDialog: $("#logoutDialog"),
         cancelLogout: $("#cancelLogoutButton"),
         confirmLogout: $("#confirmLogoutButton"),
-        logoutError: $("#logoutError")
+        logoutError: $("#logoutError"),
+        deleteDialog: $("#deleteDialog"),
+        deleteMessage: $("#deleteMessage"),
+        cancelDelete: $("#cancelDeleteButton"),
+        confirmDelete: $("#confirmDeleteButton"),
+        deleteError: $("#deleteError")
     };
 
-    const state = { page: 0, totalPages: 0, items: [], totalElements: 0, loading: false };
+    const state = {
+        page: 0,
+        totalPages: 0,
+        items: [],
+        totalElements: 0,
+        loading: false,
+        pendingDelete: null
+    };
 
     const STATUS_LABELS = {
         PENDING: "Đang chờ",
@@ -74,6 +86,65 @@
         const normalized = String(status || "").toUpperCase();
         const label = STATUS_LABELS[normalized] || "Không xác định";
         return { label, className: "status-" + normalized.toLowerCase() };
+    }
+
+    function openDeleteDialog(item) {
+        state.pendingDelete = item;
+        el.deleteMessage.textContent =
+            "Bạn có chắc chắn muốn xóa lượt phân tích “"
+            + (item.jobTitle || ("ANALYSIS #" + item.analysisId))
+            + "”? Báo cáo và dữ liệu riêng của lượt này sẽ bị xóa. CV gốc vẫn được giữ lại.";
+        el.deleteError.hidden = true;
+        el.confirmDelete.disabled = false;
+        el.cancelDelete.disabled = false;
+        el.deleteDialog.showModal();
+    }
+
+    async function confirmDelete() {
+        const item = state.pendingDelete;
+        if (!item) return;
+
+        el.confirmDelete.disabled = true;
+        el.cancelDelete.disabled = true;
+        el.deleteError.hidden = true;
+
+        try {
+            await window.AuthCommon.request(
+                API + "/" + encodeURIComponent(item.analysisId),
+                {
+                    method: "DELETE",
+                    errorMessages: {
+                        404: "Lượt phân tích không tồn tại hoặc không thuộc tài khoản này.",
+                        409: "Lượt phân tích đang được xử lý. Hãy thử xóa lại sau khi tiến trình kết thúc."
+                    }
+                }
+            );
+
+            el.deleteDialog.close();
+            state.pendingDelete = null;
+            await loadHistory();
+
+            // Nếu vừa xóa phần tử cuối cùng của trang cuối,
+            // chuyển về trang hợp lệ gần nhất.
+            if (state.items.length === 0
+                    && state.page > 0
+                    && state.totalElements > 0) {
+                state.page = Math.max(0, state.totalPages - 1);
+                await loadHistory();
+            }
+        } catch (error) {
+            if (error.status === 401) {
+                window.location.replace("/login.html");
+                return;
+            }
+
+            el.deleteError.textContent =
+                error.message || "Không thể xóa lượt phân tích.";
+            el.deleteError.hidden = false;
+        } finally {
+            el.confirmDelete.disabled = false;
+            el.cancelDelete.disabled = false;
+        }
     }
 
     function renderRows() {
@@ -121,12 +192,24 @@
             scoreCell.textContent = formatScore(item.totalScore);
 
             const actionCell = document.createElement("td");
+            actionCell.className = "history-actions";
+
             const link = document.createElement("a");
             link.className = "history-open";
             link.href = "/analysis.html?analysisId=" + encodeURIComponent(item.analysisId);
             link.textContent = "Xem chi tiết";
-            actionCell.append(link);
 
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "history-delete";
+            deleteButton.textContent = "Xóa";
+            deleteButton.setAttribute(
+                "aria-label",
+                "Xóa lượt phân tích " + item.analysisId
+            );
+            deleteButton.addEventListener("click", () => openDeleteDialog(item));
+
+            actionCell.append(link, deleteButton);
             row.append(jobCell, cvCell, dateCell, statusCell, scoreCell, actionCell);
             el.tableBody.append(row);
         });
@@ -172,10 +255,27 @@
                 throw new Error("Dữ liệu lịch sử từ máy chủ không đúng định dạng.");
             }
 
-            state.items = data.items;
-            state.page = Number(data.page ?? state.page);
             state.totalPages = Number(data.totalPages ?? 0);
             state.totalElements = Number(data.totalElements ?? 0);
+
+            if (state.totalPages > 0 && state.page >= state.totalPages) {
+                state.page = state.totalPages - 1;
+                const corrected = await window.AuthCommon.request(
+                    API + "?page=" + state.page + "&size=" + PAGE_SIZE,
+                    { method: "GET" }
+                );
+                if (!corrected || !Array.isArray(corrected.items)) {
+                    throw new Error("Dữ liệu lịch sử từ máy chủ không đúng định dạng.");
+                }
+                state.items = corrected.items;
+                state.page = Number(corrected.page ?? state.page);
+                state.totalPages = Number(corrected.totalPages ?? 0);
+                state.totalElements = Number(corrected.totalElements ?? 0);
+            } else {
+                state.items = data.items;
+                state.page = Number(data.page ?? state.page);
+            }
+
             render();
         } catch (error) {
             if (error.status === 401) {
@@ -249,6 +349,11 @@
     el.logout.addEventListener("click", openLogoutDialog);
     el.cancelLogout.addEventListener("click", () => el.logoutDialog.close());
     el.confirmLogout.addEventListener("click", confirmLogout);
+    el.cancelDelete.addEventListener("click", () => {
+        state.pendingDelete = null;
+        el.deleteDialog.close();
+    });
+    el.confirmDelete.addEventListener("click", confirmDelete);
 
     document.addEventListener("DOMContentLoaded", initialize);
 })();

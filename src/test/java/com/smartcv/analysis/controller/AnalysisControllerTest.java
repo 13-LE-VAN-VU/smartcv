@@ -1,6 +1,7 @@
 package com.smartcv.analysis.controller;
 
 import com.smartcv.analysis.dto.AnalysisHistoryResponse;
+import com.smartcv.analysis.service.AnalysisDeletionService;
 import com.smartcv.analysis.service.AnalysisDetailService;
 import com.smartcv.analysis.service.AnalysisHistoryService;
 import com.smartcv.analysis.service.AnalysisService;
@@ -27,6 +28,8 @@ import java.util.Optional;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -45,6 +48,9 @@ class AnalysisControllerTest {
 
     @MockitoBean
     private AnalysisHistoryService analysisHistoryService;
+
+    @MockitoBean
+    private AnalysisDeletionService analysisDeletionService;
 
     @MockitoBean
     private UserRepository userRepository;
@@ -112,5 +118,25 @@ class AnalysisControllerTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(analysisHistoryService);
+    }
+
+    @Test
+    void shouldDeleteAnalysisForAuthenticatedPrincipalOnly() throws Exception {
+        mockMvc.perform(delete("/api/analyses/15")
+                        .param("userId", "999")
+                        .with(authentication(userAuthentication))
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+
+        verify(analysisDeletionService).deleteAnalysis(15L, 25L);
+        verify(analysisDeletionService, never()).deleteAnalysis(15L, 999L);
+    }
+
+    @Test
+    void shouldRequireAuthenticationForDeletion() throws Exception {
+        mockMvc.perform(delete("/api/analyses/15").with(csrf()))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(analysisDeletionService);
     }
 }

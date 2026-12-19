@@ -4,6 +4,7 @@ import com.smartcv.analysis.dto.AnalysisCreateRequest;
 import com.smartcv.analysis.dto.AnalysisCreateResponse;
 import com.smartcv.analysis.dto.AnalysisDetailResponse;
 import com.smartcv.analysis.dto.AnalysisHistoryResponse;
+import com.smartcv.analysis.service.AnalysisDeletionService;
 import com.smartcv.analysis.service.AnalysisDetailService;
 import com.smartcv.analysis.service.AnalysisHistoryService;
 import com.smartcv.analysis.service.AnalysisService;
@@ -23,15 +24,18 @@ public class AnalysisController {
     private final AnalysisService analysisService;
     private final AnalysisDetailService analysisDetailService;
     private final AnalysisHistoryService analysisHistoryService;
+    private final AnalysisDeletionService analysisDeletionService;
 
     public AnalysisController(
             AnalysisService analysisService,
             AnalysisDetailService analysisDetailService,
-            AnalysisHistoryService analysisHistoryService
+            AnalysisHistoryService analysisHistoryService,
+            AnalysisDeletionService analysisDeletionService
     ) {
         this.analysisService = analysisService;
         this.analysisDetailService = analysisDetailService;
         this.analysisHistoryService = analysisHistoryService;
+        this.analysisDeletionService = analysisDeletionService;
     }
 
     /**
@@ -51,6 +55,23 @@ public class AnalysisController {
                         size
                 )
         );
+    }
+
+    /**
+     * Xóa một lượt phân tích thuộc người dùng hiện tại.
+     * Các trạng thái đang xử lý được bảo vệ ở tầng Service.
+     */
+    @DeleteMapping("/{analysisId}")
+    public ResponseEntity<Void> deleteAnalysis(
+            @PathVariable Long analysisId,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        analysisDeletionService.deleteAnalysis(
+                analysisId,
+                userDetails.getUserId()
+        );
+
+        return ResponseEntity.noContent().build();
     }
 
     /**
