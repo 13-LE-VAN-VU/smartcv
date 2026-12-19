@@ -22,7 +22,6 @@ import java.util.stream.Collectors;
 @Service
 public class AnalysisHistoryService {
 
-    private static final int DEFAULT_PAGE_SIZE = 10;
     private static final int MAX_PAGE_SIZE = 50;
 
     private final AnalysisRepository analysisRepository;
