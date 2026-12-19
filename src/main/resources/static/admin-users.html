@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Quản lý tài khoản người dùng SmartCV AI.">
+    <title>Quản lý người dùng | SmartCV AI Admin</title>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <a class="admin-brand" href="/admin-dashboard.html">
+            <span class="brand-mark"></span>
+            <span>SmartCV <small>Quản trị</small></span>
+        </a>
+        <div class="admin-nav-label">Khu vực quản trị</div>
+        <nav class="admin-nav" aria-label="Điều hướng quản trị">
+            <a href="/admin-dashboard.html"><span class="nav-index">01</span><span>Tổng quan</span></a>
+            <a href="/admin-users.html" class="active" aria-current="page"><span class="nav-index">02</span><span>Quản lý người dùng</span></a>
+            <a href="/admin-skills.html"><span class="nav-index">03</span><span>Từ điển kỹ năng</span></a>
+            <a href="/admin-discovered-skills.html"><span class="nav-index">04</span><span>Đề xuất kỹ năng AI</span></a>
+            <a href="/admin-review-history.html"><span class="nav-index">05</span><span>Lịch sử kiểm duyệt</span></a>
+        </nav>
+        <a class="admin-user-link" href="/dashboard.html"><span>↗</span><span>Về trang người dùng</span></a>
+        <div class="admin-sidebar-bottom">SMARTCV AI / ADMIN CONSOLE</div>
+    </aside>
+
+    <main class="admin-main">
+        <header class="admin-topbar">
+            <div>
+                <span class="eyebrow">QUẢN TRỊ / NGƯỜI DÙNG</span>
+                <h1>Quản lý người dùng</h1>
+            </div>
+            <div class="admin-user">
+                <div class="admin-avatar" id="adminAvatar">A</div>
+                <div class="admin-user-meta">
+                    <strong>Quản trị viên</strong>
+                    <span id="adminUsername">Đang xác thực...</span>
+                </div>
+                <button class="btn btn-light" id="adminLogout" type="button">Đăng xuất</button>
+            </div>
+        </header>
+
+        <section class="state-card" id="adminLoading">
+            <div class="spinner"></div>
+            <h2>Đang xác minh quyền truy cập</h2>
+            <p>Đang kiểm tra HTTP Session và vai trò tài khoản.</p>
+        </section>
+
+        <section class="state-card forbidden-card" id="adminForbidden" hidden>
+            <div class="forbidden-mark">!</div>
+            <h2>Bạn không có quyền truy cập</h2>
+            <p>Tài khoản hiện tại không có vai trò ADMIN nên không thể xem nội dung quản trị.</p>
+            <a class="btn btn-primary" href="/dashboard.html">Về trang người dùng</a>
+        </section>
+
+        <section class="state-card" id="adminGateError" hidden>
+            <h2>Không thể mở khu vực quản trị</h2>
+            <p id="adminGateMessage">Đã xảy ra lỗi khi xác minh tài khoản.</p>
+            <button class="btn btn-primary" id="adminGateRetry" type="button">Thử lại</button>
+        </section>
+
+        <div id="adminPageContent" hidden>
+            <section class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <span class="eyebrow">USER ACCOUNTS</span>
+                        <h2>Danh sách tài khoản</h2>
+                        <p>Tìm kiếm, xem thông tin và quản lý trạng thái tài khoản USER. Tài khoản ADMIN không xuất hiện tại đây.</p>
+                    </div>
+                    <button class="btn btn-light" id="refreshUsers" type="button">Làm mới</button>
+                </div>
+
+                <div class="toolbar">
+                    <div class="field grow">
+                        <label for="userSearch">Tìm kiếm</label>
+                        <input id="userSearch" type="search" maxlength="255"
+                               placeholder="Họ tên, username hoặc email...">
+                    </div>
+                    <div class="field">
+                        <label for="userStatusFilter">Trạng thái</label>
+                        <select id="userStatusFilter">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="ACTIVE">Đang hoạt động</option>
+                            <option value="BLOCKED">Đã khóa</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" id="applyUserFilters" type="button">Tìm kiếm</button>
+                </div>
+
+                <div class="alert" id="usersError" hidden></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Người dùng</th>
+                            <th>Email</th>
+                            <th>Vai trò</th>
+                            <th>Trạng thái</th>
+                            <th>Ngày tạo</th>
+                            <th>Thao tác</th>
+                        </tr>
+                        </thead>
+                        <tbody id="usersTable">
+                        <tr><td colspan="6" class="empty-cell">Đang tải dữ liệu...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination">
+                    <span id="usersPageInfo">—</span>
+                    <div class="pagination-actions">
+                        <button class="btn btn-light btn-small" id="usersPrev" type="button" disabled>Trước</button>
+                        <button class="btn btn-light btn-small" id="usersNext" type="button" disabled>Sau</button>
+                    </div>
+                </div>
+            </section>
+
+            <p class="inline-note">
+                Admin chỉ được khóa/mở khóa tài khoản có vai trò USER. Không thể tự khóa tài khoản hoặc thay đổi trạng thái tài khoản ADMIN.
+                Mỗi thay đổi trạng thái hợp lệ được ghi vào Audit Log.
+            </p>
+            <footer class="admin-footer">SMARTCV AI · ADMIN CONSOLE · VERSION 1.0</footer>
+        </div>
+    </main>
+</div>
+
+<dialog class="modal" id="userDetailModal">
+    <div class="modal-header">
+        <div>
+            <span class="eyebrow">USER ACCOUNT</span>
+            <h2>Thông tin người dùng</h2>
+        </div>
+        <button class="btn btn-light btn-small" id="closeUserDetail" type="button">Đóng</button>
+    </div>
+    <div class="modal-body">
+        <div class="form-grid">
+            <div class="field"><label>Họ và tên</label><input id="detailFullName" readonly></div>
+            <div class="field"><label>Username</label><input id="detailUsername" readonly></div>
+            <div class="field full"><label>Email</label><input id="detailEmail" readonly></div>
+            <div class="field"><label>Vai trò</label><input id="detailRole" readonly></div>
+            <div class="field"><label>Trạng thái</label><input id="detailStatus" readonly></div>
+            <div class="field"><label>Ngày tạo</label><input id="detailCreatedAt" readonly></div>
+            <div class="field"><label>Cập nhật lần cuối</label><input id="detailUpdatedAt" readonly></div>
+        </div>
+        <p class="inline-note" style="margin-top:14px">Thông tin chỉ xem. Chức năng này không cho phép chỉnh sửa hồ sơ hoặc mật khẩu người dùng.</p>
+    </div>
+</dialog>
+
+<dialog class="modal" id="logoutModal">
+    <div class="modal-header">
+        <h2>Đăng xuất</h2>
+        <button class="btn btn-light btn-small" id="cancelLogout" type="button">Đóng</button>
+    </div>
+    <div class="modal-body">
+        <p>Bạn có chắc chắn muốn kết thúc phiên làm việc hiện tại?</p>
+        <p class="alert" id="logoutError" hidden></p>
+    </div>
+    <div class="modal-footer">
+        <button class="btn btn-light" id="stayLoggedIn" type="button">Ở lại</button>
+        <button class="btn btn-accent" id="confirmLogout" type="button">Đăng xuất</button>
+    </div>
+</dialog>
+
+<script src="/js/csrf.js"></script>
+<script src="/js/auth-common.js"></script>
+<script src="/js/auth-state.js"></script>
+<script src="/js/admin-common.js"></script>
+<script src="/js/admin-users.js"></script>
+</body>
+</html>
