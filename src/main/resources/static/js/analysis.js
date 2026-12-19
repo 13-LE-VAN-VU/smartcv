@@ -2197,7 +2197,77 @@
     }
 
     /* =====================================================
-       22. INITIALIZATION
+       22. RESTORE ANALYSIS FROM HISTORY
+       ===================================================== */
+
+    /**
+     * Mở lại một lượt phân tích được chọn từ trang lịch sử.
+     * Backend vẫn kiểm tra quyền sở hữu theo user đang đăng nhập.
+     */
+    async function restoreAnalysisFromQuery() {
+        const analysisId = new URLSearchParams(window.location.search)
+            .get("analysisId");
+
+        if (!analysisId) {
+            return;
+        }
+
+        if (!/^\\d+$/.test(analysisId) || Number(analysisId) <= 0) {
+            showAlert("Mã lượt phân tích không hợp lệ.", "error");
+            return;
+        }
+
+        try {
+            const detail = await window.AuthCommon.request(
+                API.ANALYSIS_DETAIL(analysisId),
+                { method: "GET" }
+            );
+
+            if (!detail || typeof detail !== "object") {
+                throw new Error("Máy chủ không trả về dữ liệu phân tích hợp lệ.");
+            }
+
+            state.analysisId = detail.analysisId || Number(analysisId);
+            state.analysisStatus = normalizeStatus(detail.status);
+            state.analysisDetail = detail;
+            state.trackingStopped = false;
+
+            const cv = detail.cv || {};
+            const job = detail.job || {};
+
+            state.snapshot = {
+                cvId: null,
+                cvName: cv.fileName || "CV đã sử dụng",
+                jobTitle: job.jobTitle || "Vị trí chưa xác định",
+                jdContent: job.jdContent || ""
+            };
+
+            renderSnapshot();
+
+            if (isTerminalStatus(state.analysisStatus)) {
+                if (state.analysisStatus === ANALYSIS_STATUS.FAILED) {
+                    renderFailureState(detail);
+                    showView("processingView");
+                } else {
+                    renderReport(detail);
+                    showView("reportView");
+                }
+                return;
+            }
+
+            renderTaskList(detail.tasks);
+            renderProcessingState();
+            showView("processingView");
+            startPolling();
+
+        } catch (error) {
+            console.error("Restore analysis from history failed:", error);
+            await handleApiError(error);
+        }
+    }
+
+    /* =====================================================
+       23. INITIALIZATION
        ===================================================== */
 
     async function initialize() {
@@ -2219,6 +2289,7 @@
         updateReadiness();
 
         await loadCvList();
+        await restoreAnalysisFromQuery();
     }
 
     document.addEventListener(
