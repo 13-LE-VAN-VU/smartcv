@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Xem lịch sử các lượt phân tích CV và Job Description trên SmartCV AI.">
+    <title>Lịch sử phân tích | SmartCV AI</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/analysis-history.css">
+</head>
+<body>
+<div class="dashboard history-page">
+    <aside class="sidebar">
+        <a href="/dashboard.html" class="brand">
+            <span class="brand-logo"></span>
+            <span>SmartCV</span>
+        </a>
+
+        <nav class="navigation" aria-label="Điều hướng chính">
+            <div class="sidebar-label">Không gian làm việc</div>
+            <a href="/dashboard.html" class="nav-item">
+                <span class="nav-icon">01</span><span>Tổng quan</span>
+            </a>
+            <a href="/cvs.html" class="nav-item">
+                <span class="nav-icon">02</span><span>Quản lý CV</span>
+            </a>
+            <a href="/analysis.html" class="nav-item">
+                <span class="nav-icon">03</span><span>Phân tích CV – JD</span>
+            </a>
+            <a href="/analysis-history.html" class="nav-item active" aria-current="page">
+                <span class="nav-icon">04</span><span>Lịch sử phân tích</span>
+            </a>
+
+            <div class="sidebar-label secondary-label">Cá nhân</div>
+            <a class="nav-item" href="/dashboard.html#accountSection">
+                <span class="nav-icon">05</span><span>Thông tin tài khoản</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <span class="note-dot"></span>
+            <span>SMARTCV AI / VERSION 1.0</span>
+        </div>
+    </aside>
+
+    <main class="main-content history-main">
+        <header class="topbar">
+            <div>
+                <span class="eyebrow">KHÔNG GIAN LÀM VIỆC</span>
+                <h1>Lịch sử phân tích</h1>
+            </div>
+            <div class="topbar-user">
+                <div class="user-avatar" id="userAvatar">U</div>
+                <div class="user-summary">
+                    <strong id="headerUsername">Đang tải...</strong>
+                    <span id="headerRole">Đang xác thực</span>
+                </div>
+                <button type="button" id="logoutButton" class="logout-button">Đăng xuất</button>
+            </div>
+        </header>
+
+        <section id="pageLoading" class="state-panel">
+            <div class="loading-mark"></div>
+            <p>Đang tải lịch sử phân tích...</p>
+        </section>
+
+        <section id="pageError" class="state-panel error-state" hidden>
+            <h2>Không thể tải lịch sử phân tích</h2>
+            <p id="pageErrorMessage">Đã xảy ra lỗi khi tải dữ liệu.</p>
+            <button type="button" id="retryButton" class="primary-button">Thử lại</button>
+        </section>
+
+        <div id="historyContent" hidden>
+            <section class="history-intro">
+                <div>
+                    <span class="eyebrow">01 / THEO DÕI KẾT QUẢ</span>
+                    <h2>Các lượt phân tích của bạn</h2>
+                    <p>Danh sách được sắp xếp theo thời gian tạo mới nhất. Chọn một lượt để mở báo cáo hoặc tiếp tục theo dõi tiến trình.</p>
+                </div>
+                <a class="primary-button history-new-button" href="/analysis.html">Tạo phân tích mới</a>
+            </section>
+
+            <section class="history-toolbar" aria-label="Công cụ lịch sử">
+                <div class="history-total">
+                    <span class="eyebrow">TỔNG LƯỢT PHÂN TÍCH</span>
+                    <strong id="totalElements">0</strong>
+                </div>
+                <div class="history-filters">
+                    <label>
+                        <span>Trạng thái</span>
+                        <select id="statusFilter">
+                            <option value="ALL">Tất cả</option>
+                            <option value="PENDING">Đang chờ</option>
+                            <option value="RUNNING">Đang xử lý</option>
+                            <option value="COMPLETED">Hoàn tất</option>
+                            <option value="PARTIAL">Một phần</option>
+                            <option value="FAILED">Thất bại</option>
+                        </select>
+                    </label>
+                    <button type="button" id="refreshButton" class="secondary-button">Làm mới</button>
+                </div>
+            </section>
+
+            <section class="history-card">
+                <div id="listLoading" class="history-state" hidden>
+                    <span class="history-spinner"></span>
+                    <p>Đang tải dữ liệu...</p>
+                </div>
+
+                <div id="listError" class="history-state history-error" hidden>
+                    <p id="listErrorMessage">Không thể tải dữ liệu.</p>
+                    <button type="button" id="retryListButton" class="secondary-button">Thử lại</button>
+                </div>
+
+                <div id="emptyState" class="history-state" hidden>
+                    <div class="empty-mark">CV</div>
+                    <h3>Chưa có lượt phân tích nào</h3>
+                    <p>Sau khi bạn phân tích CV với một Job Description, kết quả sẽ xuất hiện tại đây.</p>
+                    <a href="/analysis.html" class="secondary-button">Bắt đầu phân tích</a>
+                </div>
+
+                <div id="noFilterResults" class="history-state" hidden>
+                    <h3>Không có kết quả phù hợp</h3>
+                    <p>Không tìm thấy lượt phân tích ở trạng thái đã chọn trong trang này.</p>
+                </div>
+
+                <div id="historyTableWrap" class="history-table-wrap" hidden>
+                    <table class="history-table">
+                        <thead>
+                        <tr>
+                            <th>VỊ TRÍ / JOB TITLE</th>
+                            <th>CV ĐÃ DÙNG</th>
+                            <th>THỜI GIAN</th>
+                            <th>TRẠNG THÁI</th>
+                            <th>ĐIỂM PHÙ HỢP</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody id="historyTableBody"></tbody>
+                    </table>
+                </div>
+
+                <footer class="history-pagination" id="pagination">
+                    <span id="pageInfo">Trang 1 / 1</span>
+                    <div>
+                        <button type="button" id="previousPageButton" class="secondary-button" disabled>Trước</button>
+                        <button type="button" id="nextPageButton" class="secondary-button" disabled>Sau</button>
+                    </div>
+                </footer>
+            </section>
+            <p class="history-note">Lịch sử chỉ hiển thị các lượt phân tích thuộc tài khoản đang đăng nhập. Chức năng xóa lịch sử chưa nằm trong phạm vi này.</p>
+        </div>
+    </main>
+</div>
+
+<dialog id="logoutDialog" class="history-dialog">
+    <form method="dialog">
+        <h2>Đăng xuất?</h2>
+        <p>Bạn có chắc chắn muốn kết thúc phiên làm việc?</p>
+        <p id="logoutError" class="dialog-error" hidden></p>
+        <div class="dialog-actions">
+            <button type="button" id="cancelLogoutButton" class="secondary-button">Hủy</button>
+            <button type="button" id="confirmLogoutButton" class="primary-button">Đăng xuất</button>
+        </div>
+    </form>
+</dialog>
+
+<script src="/js/csrf.js"></script>
+<script src="/js/auth-common.js"></script>
+<script src="/js/auth-state.js"></script>
+<script src="/js/analysis-history.js"></script>
+</body>
+</html>
