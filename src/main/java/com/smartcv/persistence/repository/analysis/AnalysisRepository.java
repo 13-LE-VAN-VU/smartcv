@@ -18,8 +18,14 @@ import java.util.Optional;
 public interface AnalysisRepository
         extends JpaRepository<Analysis, Long> {
 
-    // Lấy danh sách phân tích của một người dùng
+    // Lấy danh sách phân tích của một người dùng (không phân trang).
     List<Analysis> findAllByUser_IdOrderByCreatedAtDesc(Long userId);
+
+    // Lấy lịch sử phân tích có phân trang, mới nhất trước.
+    Page<Analysis> findAllByUser_IdOrderByCreatedAtDescIdDesc(
+            Long userId,
+            Pageable pageable
+    );
 
     // Kiểm tra lượt phân tích có thuộc người dùng hay không
     boolean existsByIdAndUser_Id(Long analysisId, Long userId);
