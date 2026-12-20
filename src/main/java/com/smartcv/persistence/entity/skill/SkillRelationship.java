@@ -48,7 +48,7 @@ public class SkillRelationship {
 
     /** Số nhỏ hơn có độ ưu tiên cao hơn. */
     @Column(name = "priority", nullable = false)
-    private Integer priority;
+    private Short priority;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false,
@@ -87,7 +87,7 @@ public class SkillRelationship {
         if (priority == null || priority < 1 || priority > 10000) {
             throw new IllegalArgumentException("Priority must be between 1 and 10000");
         }
-        this.priority = priority;
+        this.priority = priority.shortValue();
     }
 
     public void changeStatus(SkillRelationshipStatus status) {

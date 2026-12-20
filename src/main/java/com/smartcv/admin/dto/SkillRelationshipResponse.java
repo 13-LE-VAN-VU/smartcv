@@ -27,7 +27,7 @@ public record SkillRelationshipResponse(
                 relationship.getCandidateSkill().getName(),
                 relationship.getRelationshipType(),
                 relationship.getRationale(),
-                relationship.getPriority(),
+                relationship.getPriority().intValue(),
                 relationship.getStatus(),
                 relationship.getCreatedAt(),
                 relationship.getUpdatedAt()

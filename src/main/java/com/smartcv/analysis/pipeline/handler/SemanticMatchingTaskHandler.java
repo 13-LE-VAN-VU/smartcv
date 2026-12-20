@@ -221,7 +221,7 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
                         relationship.getCandidateSkill().getId(),
                         relationship.getRelationshipType(),
                         relationship.getRationale(),
-                        relationship.getPriority()
+                        relationship.getPriority().intValue()
                 ))
                 .toList();
 

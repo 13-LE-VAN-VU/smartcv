@@ -1,6 +1,7 @@
 package com.smartcv.analysis.service;
 
 import com.smartcv.analysis.pipeline.handler.AnalysisTaskHandler;
+import com.smartcv.analysis.pipeline.handler.IncompleteScoreCalculationException;
 import com.smartcv.analysis.pipeline.registry.AnalysisTaskHandlerRegistry;
 import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
 
@@ -21,6 +22,9 @@ public class AnalysisTaskExecutionService {
 
     private static final String TASK_EXECUTION_FAILED =
             "TASK_EXECUTION_FAILED";
+
+    private static final String SCORE_COMPONENTS_INCOMPLETE =
+            "SCORE_COMPONENTS_INCOMPLETE";
 
     private static final String TASK_CLAIM_FAILED =
             "TASK_CLAIM_FAILED";
@@ -159,10 +163,14 @@ public class AnalysisTaskExecutionService {
                     exception
             );
 
+            String errorCode = exception instanceof IncompleteScoreCalculationException
+                    ? SCORE_COMPONENTS_INCOMPLETE
+                    : TASK_EXECUTION_FAILED;
+
             return recordFailure(
                     analysisId,
                     taskType,
-                    TASK_EXECUTION_FAILED,
+                    errorCode,
                     getExceptionMessage(exception)
             );
 
