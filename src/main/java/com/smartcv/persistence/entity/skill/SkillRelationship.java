@@ -95,7 +95,8 @@ public class SkillRelationship {
     }
 
     private static void validatePair(Skill required, Skill candidate) {
-        if (required.getId() != null && required.getId().equals(candidate.getId())) {
+        if (required == candidate
+                || (required.getId() != null && required.getId().equals(candidate.getId()))) {
             throw new IllegalArgumentException("A skill cannot be related to itself");
         }
         if (required.getType() != SkillType.HARD || candidate.getType() != SkillType.HARD) {

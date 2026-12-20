@@ -28,6 +28,15 @@ class SkillRelationshipTest {
     }
 
     @Test
+    void shouldRejectSelfRelationship() {
+        Skill skill = new Skill("Java", SkillType.HARD, "Language");
+
+        assertThrows(IllegalArgumentException.class, () ->
+                new SkillRelationship(skill, skill, "RELATED_TO", "Rationale", 1)
+        );
+    }
+
+    @Test
     void shouldRejectSoftSkillRelationship() {
         Skill required = new Skill("Java", SkillType.HARD, "Language");
         Skill candidate = new Skill("Communication", SkillType.SOFT, "Soft skill");

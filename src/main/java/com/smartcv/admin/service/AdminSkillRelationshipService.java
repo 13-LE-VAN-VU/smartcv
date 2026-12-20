@@ -103,6 +103,10 @@ public class AdminSkillRelationshipService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Trạng thái không hợp lệ");
         }
         SkillRelationship relationship = findRelationship(relationshipId);
+        if (status == SkillRelationshipStatus.ACTIVE) {
+            findActiveHardSkill(relationship.getRequiredSkill().getId());
+            findActiveHardSkill(relationship.getCandidateSkill().getId());
+        }
         String oldValue = snapshot(relationship);
         relationship.changeStatus(status);
         SkillRelationship saved = relationshipRepository.saveAndFlush(relationship);
