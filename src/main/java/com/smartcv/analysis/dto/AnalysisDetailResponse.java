@@ -27,7 +27,8 @@ public record AnalysisDetailResponse(
             BigDecimal hardSkillScore,
             BigDecimal relatedSkillScore,
             BigDecimal softSkillScore,
-            BigDecimal atsScore
+            BigDecimal atsScore,
+            List<String> warnings
     ) {}
 
     public record CvSummary(

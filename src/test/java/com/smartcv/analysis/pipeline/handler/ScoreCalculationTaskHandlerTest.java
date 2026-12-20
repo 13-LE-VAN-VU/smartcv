@@ -2,6 +2,7 @@
 package com.smartcv.analysis.pipeline.handler;
 
 import com.smartcv.matching.scoring.ScoreCalculationService;
+import com.smartcv.matching.scoring.ScoreCalculationOutcome;
 import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
 
 import org.junit.jupiter.api.BeforeEach;
