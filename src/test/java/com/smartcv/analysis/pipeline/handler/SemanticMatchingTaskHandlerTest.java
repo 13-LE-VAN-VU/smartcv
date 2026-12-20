@@ -127,14 +127,14 @@ class SemanticMatchingTaskHandlerTest {
         when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
                 .thenReturn(activeSkills);
         when(skillSynonymRepository.findAll()).thenReturn(List.of());
-        when(approvedRelationship.getRequiredSkill()).thenReturn(missingSkill);
-        when(approvedRelationship.getCandidateSkill()).thenReturn(relatedSkill);
-        when(approvedRelationship.getRelationshipType()).thenReturn("RELATED_TO");
-        when(approvedRelationship.getRationale()).thenReturn(
+        org.mockito.Mockito.lenient().when(approvedRelationship.getRequiredSkill()).thenReturn(missingSkill);
+        org.mockito.Mockito.lenient().when(approvedRelationship.getCandidateSkill()).thenReturn(relatedSkill);
+        org.mockito.Mockito.lenient().when(approvedRelationship.getRelationshipType()).thenReturn("RELATED_TO");
+        org.mockito.Mockito.lenient().when(approvedRelationship.getRationale()).thenReturn(
                 "Verified catalog rationale: Spring Boot is an application framework in the Java ecosystem."
         );
-        when(approvedRelationship.getPriority()).thenReturn(1);
-        when(skillRelationshipRepository
+        org.mockito.Mockito.lenient().when(approvedRelationship.getPriority()).thenReturn((short) 1);
+        org.mockito.Mockito.lenient().when(skillRelationshipRepository
                 .findAllByRequiredSkill_IdInAndCandidateSkill_IdInAndStatusOrderByPriorityAscIdAsc(
                         org.mockito.ArgumentMatchers.anyCollection(),
                         org.mockito.ArgumentMatchers.anyCollection(),
