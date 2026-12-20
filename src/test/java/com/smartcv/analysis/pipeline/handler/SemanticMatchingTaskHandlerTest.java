@@ -231,26 +231,14 @@ class SemanticMatchingTaskHandlerTest {
         when(eligibleCvSkill.getName()).thenReturn("MySQL");
         when(eligibleCvSkill.getType()).thenReturn(SkillType.HARD);
 
-        // MySQL là ứng viên hợp lệ để AI được gọi; Spring Boot vẫn xuất hiện
-        // trong CV nhưng đang MISSING nên không được phép làm relatedSkill.
+        // MySQL xuất hiện trong CV nhưng không có cặp quan hệ được Admin duyệt
+        // với kỹ năng JD đang thiếu, nên không được dùng làm relatedSkill.
         stubValidScenario(
                 "Developed REST APIs using Spring Boot and MySQL for enterprise applications.",
                 List.of(missingAnalysisSkill, alsoMissingAnalysisSkill),
                 List.of(missingSkill, relatedSkill, eligibleCvSkill)
         );
         stubMissingSkillDetails();
-
-        when(aiProvider.generateText(any())).thenReturn("""
-                {
-                  "matches": [
-                    {
-                      "missingSkillId": 10,
-                      "relatedSkillId": 20,
-                      "relationReason": "Spring Boot is a Java-based framework used to build Java applications."
-                    }
-                  ]
-                }
-                """);
 
         handler.execute(1L);
 
