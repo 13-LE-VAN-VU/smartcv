@@ -279,7 +279,7 @@ class ScoreCalculationServiceTest {
     }
 
     @Test
-    void shouldReturnNullTotalScoreWhenRelatedScoreCannotBeEvaluated() {
+    void shouldCalculateTotalScoreWhenRelatedContextIsUnknown() {
 
         List<AnalysisSkill> skills = List.of(
                 createSkill(
@@ -315,13 +315,15 @@ class ScoreCalculationServiceTest {
                 .thenReturn(createCompleteAtsResults());
         when(analysisRepository.save(analysis)).thenReturn(analysis);
 
-        service.calculateAndUpdate(1L);
+        ScoreCalculationOutcome outcome = service.calculateAndUpdate(1L);
 
         assertNotNull(analysis.getHardSkillScore());
-        assertNull(analysis.getRelatedSkillScore());
+        assertEquals(new BigDecimal("0.00"), analysis.getRelatedSkillScore());
         assertNotNull(analysis.getSoftSkillScore());
         assertNotNull(analysis.getAtsScore());
-        assertNull(analysis.getTotalScore());
+        assertEquals(new BigDecimal("80.00"), analysis.getTotalScore());
+        assertTrue(outcome.complete());
+        assertTrue(outcome.incompleteComponents().isEmpty());
     }
 
     @Test

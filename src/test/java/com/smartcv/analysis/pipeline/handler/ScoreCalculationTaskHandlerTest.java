@@ -14,6 +14,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.util.List;
+
 @ExtendWith(MockitoExtension.class)
 class ScoreCalculationTaskHandlerTest {
 
@@ -45,10 +47,25 @@ class ScoreCalculationTaskHandlerTest {
     @Test
     void execute_shouldDelegateCalculationToService() {
 
+        when(scoreCalculationService.calculateAndUpdate(ANALYSIS_ID))
+                .thenReturn(new ScoreCalculationOutcome(true, List.of()));
+
         handler.execute(ANALYSIS_ID);
 
         verify(scoreCalculationService)
                 .calculateAndUpdate(ANALYSIS_ID);
+    }
+
+    @Test
+    void execute_shouldRejectIncompleteCalculationOutcome() {
+        when(scoreCalculationService.calculateAndUpdate(ANALYSIS_ID))
+                .thenReturn(new ScoreCalculationOutcome(false, List.of("Related Skills")));
+
+        IncompleteScoreCalculationException exception = assertThrows(
+                IncompleteScoreCalculationException.class,
+                () -> handler.execute(ANALYSIS_ID)
+        );
+        assertTrue(exception.getMessage().contains("Related Skills"));
     }
 
     // 3. Từ chối Analysis ID null.

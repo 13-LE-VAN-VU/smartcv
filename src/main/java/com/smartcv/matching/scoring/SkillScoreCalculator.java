@@ -37,6 +37,9 @@ public class SkillScoreCalculator {
     private static final BigDecimal LEARNING_COEFFICIENT =
             new BigDecimal("0.25");
 
+    private static final BigDecimal UNKNOWN_COEFFICIENT =
+            BigDecimal.ZERO;
+
     private static final BigDecimal ONE_HUNDRED =
             new BigDecimal("100");
 
@@ -95,10 +98,6 @@ public class SkillScoreCalculator {
                 BigDecimal contextWeight =
                         contextWeight(skill.getContext());
 
-                if (contextWeight == null) {
-                    return null;
-                }
-
                 numerator = numerator.add(
                         priorityWeight.multiply(contextWeight)
                 );
@@ -155,10 +154,6 @@ public class SkillScoreCalculator {
                 BigDecimal contextWeight =
                         contextWeight(skill.getContext());
 
-                if (contextWeight == null) {
-                    return null;
-                }
-
                 numerator = numerator.add(
                         priorityWeight.multiply(contextWeight)
                 );
@@ -200,10 +195,6 @@ public class SkillScoreCalculator {
 
                 BigDecimal contextWeight =
                         contextWeight(skill.getContext());
-
-                if (contextWeight == null) {
-                    return null;
-                }
 
                 numerator = numerator.add(
                         priorityWeight.multiply(contextWeight)
@@ -254,7 +245,7 @@ public class SkillScoreCalculator {
     /**
      * Hệ số ngữ cảnh sử dụng kỹ năng.
      *
-     * UNKNOWN trả về null vì không đủ dữ liệu đánh giá.
+     * UNKNOWN được giữ trong mẫu số nhưng đóng góp 0 vào tử số.
      */
     private BigDecimal contextWeight(
             SkillContext context
@@ -263,7 +254,7 @@ public class SkillScoreCalculator {
             case USED -> USED_COEFFICIENT;
             case MENTIONED -> MENTIONED_COEFFICIENT;
             case LEARNING -> LEARNING_COEFFICIENT;
-            case UNKNOWN -> null;
+            case UNKNOWN -> UNKNOWN_COEFFICIENT;
         };
     }
 
