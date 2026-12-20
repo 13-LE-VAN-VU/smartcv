@@ -175,7 +175,12 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
 
         List<CvSkillInput> cvInputs = cvSkillEvidence.values().stream()
                 .filter(evidence -> !missingSkillIds.contains(evidence.skill().getId()))
-                .sorted(Comparator.comparing(evidence -> evidence.skill().getName()))
+                .sorted(Comparator
+                        .comparing(
+                                (CvSkillEvidence evidence) -> evidence.skill().getName(),
+                                String.CASE_INSENSITIVE_ORDER
+                        )
+                        .thenComparing(evidence -> evidence.skill().getId()))
                 .map(evidence -> new CvSkillInput(
                         evidence.skill().getId(),
                         evidence.skill().getName(),
@@ -271,8 +276,9 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
                         .thenComparing(SemanticMatch::relatedSkillId))
                 .toList();
 
+        // Một kỹ năng CV có thể hỗ trợ nhiều kỹ năng JD.
+        // Mỗi kỹ năng JD chỉ nhận tối đa một quan hệ để tránh cộng điểm trùng.
         Set<Long> updatedMissingSkillIds = new HashSet<>();
-        Set<Long> usedRelatedSkillIds = new HashSet<>();
         List<AnalysisSkill> updatedSkills = new ArrayList<>();
 
         for (SemanticMatch proposal : validatedProposals) {
@@ -285,8 +291,7 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             if (missingSkill == null || relatedEvidence == null || approved == null) {
                 continue;
             }
-            if (updatedMissingSkillIds.contains(proposal.missingSkillId())
-                    || usedRelatedSkillIds.contains(proposal.relatedSkillId())) {
+            if (updatedMissingSkillIds.contains(proposal.missingSkillId())) {
                 continue;
             }
 
@@ -300,7 +305,6 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
 
             updatedSkills.add(missingSkill);
             updatedMissingSkillIds.add(proposal.missingSkillId());
-            usedRelatedSkillIds.add(proposal.relatedSkillId());
         }
 
         if (!updatedSkills.isEmpty()) {
@@ -368,7 +372,11 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
                 .map(String::trim)
                 .filter(value -> !value.isBlank())
                 .distinct()
-                .sorted(Comparator.comparingInt(String::length).reversed())
+                .sorted(Comparator
+                        .comparingInt(String::length)
+                        .reversed()
+                        .thenComparing(this::normalize)
+                        .thenComparing(Comparator.naturalOrder()))
                 .toList());
 
         return aliases;
