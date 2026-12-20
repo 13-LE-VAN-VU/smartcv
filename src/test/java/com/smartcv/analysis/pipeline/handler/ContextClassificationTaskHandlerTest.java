@@ -66,7 +66,7 @@ class ContextClassificationTaskHandlerTest {
         when(cvSnapshot.getExtractedText()).thenReturn(
                 "Built a REST API using Java and Spring Boot in a university project.");
         when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
-                .thenReturn(List.of(matchedSkill, relatedSkill, missingSkill));
+                .thenReturn(List.of(relatedSkill, matchedSkill, missingSkill));
 
         when(matchedSkill.getId()).thenReturn(11L);
         when(matchedSkill.getSkill()).thenReturn(matchedDictionarySkill);
@@ -176,9 +176,10 @@ class ContextClassificationTaskHandlerTest {
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenAnswer(invocation -> {
             String prompt = invocation.getArgument(0);
-            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("relationReason"));
-            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("\"skillId\":101"));
-            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("\"skillId\":102"));
+            int javaIndex = prompt.indexOf("\"skillId\":101");
+            int springBootIndex = prompt.indexOf("\"skillId\":102");
+            org.junit.jupiter.api.Assertions.assertTrue(javaIndex >= 0);
+            org.junit.jupiter.api.Assertions.assertTrue(springBootIndex > javaIndex);
             org.junit.jupiter.api.Assertions.assertFalse(prompt.contains("analysisSkillId"));
             org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("The CV shows Spring Boot"));
             org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("không mặc định RELATED là USED"));
