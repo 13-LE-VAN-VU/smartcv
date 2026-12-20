@@ -266,11 +266,13 @@ class SemanticMatchingTaskHandlerTest {
 
         when(aiProvider.generateText(any())).thenAnswer(invocation -> {
             String prompt = invocation.getArgument(0);
-            int alphaIndex = prompt.indexOf("\\\"skillName\\\":\\\"Alpha\\\"");
-            int zebraIndex = prompt.indexOf("\\\"skillName\\\":\\\"Zebra\\\"");
+            int alphaIndex = prompt.indexOf("\"skillName\":\"Alpha\"");
+            int zebraIndex = prompt.indexOf("\"skillName\":\"Zebra\"");
             org.junit.jupiter.api.Assertions.assertTrue(alphaIndex >= 0);
             org.junit.jupiter.api.Assertions.assertTrue(zebraIndex > alphaIndex);
-            return "{\\\"matches\\\":[]}";
+            return """
+                    {"matches":[]}
+                    """;
         });
 
         handler.execute(1L);
