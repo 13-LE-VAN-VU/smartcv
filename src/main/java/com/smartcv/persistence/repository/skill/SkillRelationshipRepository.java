@@ -2,6 +2,7 @@ package com.smartcv.persistence.repository.skill;
 
 import com.smartcv.persistence.entity.skill.SkillRelationship;
 import com.smartcv.persistence.entity.skill.SkillRelationshipStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;
@@ -10,6 +11,7 @@ import java.util.Optional;
 
 public interface SkillRelationshipRepository extends JpaRepository<SkillRelationship, Long> {
 
+    @EntityGraph(attributePaths = {"requiredSkill", "candidateSkill"})
     List<SkillRelationship> findAllByOrderByPriorityAscIdAsc();
 
     List<SkillRelationship> findAllByStatusOrderByPriorityAscIdAsc(
