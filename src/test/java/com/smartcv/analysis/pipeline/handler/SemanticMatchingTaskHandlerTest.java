@@ -241,6 +241,44 @@ class SemanticMatchingTaskHandlerTest {
         verify(analysisSkillRepository, never()).saveAll(any());
     }
 
+
+    @Test
+    void shouldBuildSemanticPromptWithMissingSkillsInStableOrder() {
+        when(alsoMissingAnalysisSkill.getSkillTypeSnapshot())
+                .thenReturn(SkillType.HARD);
+        when(alsoMissingAnalysisSkill.getSkill()).thenReturn(relatedSkill);
+        when(alsoMissingAnalysisSkill.getSkillNameSnapshot()).thenReturn("Alpha");
+        when(alsoMissingAnalysisSkill.getRequirement())
+                .thenReturn(SkillRequirement.REQUIRED);
+
+        when(eligibleCvSkill.getId()).thenReturn(30L);
+        when(eligibleCvSkill.getName()).thenReturn("MySQL");
+        when(eligibleCvSkill.getType()).thenReturn(SkillType.HARD);
+
+        // Repository trả về thứ tự ngược với thứ tự mong muốn.
+        stubValidScenario(
+                "Worked with Spring Boot and MySQL in backend projects.",
+                List.of(missingAnalysisSkill, alsoMissingAnalysisSkill),
+                List.of(missingSkill, relatedSkill, eligibleCvSkill)
+        );
+        stubMissingSkillDetails();
+        when(missingAnalysisSkill.getSkillNameSnapshot()).thenReturn("Zebra");
+
+        when(aiProvider.generateText(any())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(0);
+            int alphaIndex = prompt.indexOf("\\\"skillName\\\":\\\"Alpha\\\"");
+            int zebraIndex = prompt.indexOf("\\\"skillName\\\":\\\"Zebra\\\"");
+            org.junit.jupiter.api.Assertions.assertTrue(alphaIndex >= 0);
+            org.junit.jupiter.api.Assertions.assertTrue(zebraIndex > alphaIndex);
+            return "{\\\"matches\\\":[]}";
+        });
+
+        handler.execute(1L);
+
+        verify(aiProvider).generateText(any());
+        verify(analysisSkillRepository, never()).saveAll(any());
+    }
+
     @Test
     void shouldFailWhenGeminiReturnsInvalidJson() {
         stubValidScenario("Developed REST APIs using Spring Boot for enterprise applications.");
