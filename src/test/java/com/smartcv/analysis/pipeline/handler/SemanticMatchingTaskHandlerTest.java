@@ -61,6 +61,8 @@ class SemanticMatchingTaskHandlerTest {
     @Mock private Skill missingSkill;
     @Mock private Skill relatedSkill;
     @Mock private Skill eligibleCvSkill;
+    @Mock private Skill secondMissingSkill;
+    @Mock private SkillRelationship secondApprovedRelationship;
 
     private SemanticMatchingTaskHandler handler;
 
@@ -183,6 +185,74 @@ class SemanticMatchingTaskHandlerTest {
                 eq("CV")
         );
         verify(analysisSkillRepository).saveAll(List.of(missingAnalysisSkill));
+    }
+
+    @Test
+    void shouldAllowOneCvSkillToSupportMultipleMissingJdSkills() {
+        when(alsoMissingAnalysisSkill.getSkillTypeSnapshot())
+                .thenReturn(SkillType.HARD);
+        when(alsoMissingAnalysisSkill.getSkill()).thenReturn(secondMissingSkill);
+        when(alsoMissingAnalysisSkill.getSkillNameSnapshot()).thenReturn("Docker");
+        when(alsoMissingAnalysisSkill.getRequirement())
+                .thenReturn(SkillRequirement.REQUIRED);
+
+        when(secondMissingSkill.getId()).thenReturn(11L);
+        when(secondMissingSkill.getName()).thenReturn("Docker");
+        when(secondMissingSkill.getType()).thenReturn(SkillType.HARD);
+        when(secondMissingSkill.getStatus()).thenReturn(SkillStatus.ACTIVE);
+
+        stubValidScenario(
+                "Developed Java applications using Spring Boot.",
+                List.of(missingAnalysisSkill, alsoMissingAnalysisSkill),
+                List.of(missingSkill, secondMissingSkill, relatedSkill)
+        );
+        stubActiveSkill(missingSkill);
+        stubActiveSkill(relatedSkill);
+        stubMissingSkillDetails();
+
+        when(secondApprovedRelationship.getRequiredSkill()).thenReturn(secondMissingSkill);
+        when(secondApprovedRelationship.getCandidateSkill()).thenReturn(relatedSkill);
+        when(secondApprovedRelationship.getRelationshipType()).thenReturn("RELATED_TO");
+        when(secondApprovedRelationship.getRationale())
+                .thenReturn("Spring Boot is built on the Java ecosystem.");
+        when(secondApprovedRelationship.getPriority()).thenReturn((short) 1);
+        when(skillRelationshipRepository
+                .findAllByRequiredSkill_IdInAndCandidateSkill_IdInAndStatusOrderByPriorityAscIdAsc(
+                        org.mockito.ArgumentMatchers.anyCollection(),
+                        org.mockito.ArgumentMatchers.anyCollection(),
+                        eq(SkillRelationshipStatus.ACTIVE)
+                )).thenReturn(List.of(approvedRelationship, secondApprovedRelationship));
+
+        when(aiProvider.generateText(any())).thenReturn("""
+                {
+                  "matches": [
+                    {
+                      "missingSkillId": 10,
+                      "relatedSkillId": 20,
+                      "relationReason": "Java is related to Spring Boot."
+                    },
+                    {
+                      "missingSkillId": 11,
+                      "relatedSkillId": 20,
+                      "relationReason": "Docker is related to Spring Boot."
+                    }
+                  ]
+                }
+                """);
+
+        handler.execute(1L);
+
+        verify(missingAnalysisSkill).updateSemanticMatchResult(
+                eq("Spring Boot"), contains("Verified catalog rationale"),
+                contains("Spring Boot"), eq("CV")
+        );
+        verify(alsoMissingAnalysisSkill).updateSemanticMatchResult(
+                eq("Spring Boot"), contains("Spring Boot is built on the Java ecosystem"),
+                contains("Spring Boot"), eq("CV")
+        );
+        verify(analysisSkillRepository).saveAll(
+                List.of(missingAnalysisSkill, alsoMissingAnalysisSkill)
+        );
     }
 
     @Test
