@@ -432,9 +432,11 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
                     Chỉ sử dụng dữ liệu được cung cấp. Không suy diễn kỹ năng không có trong danh sách.
 
                     NHIỆM VỤ:
-                    Với mỗi kỹ năng JD đang thiếu, xác định tối đa một kỹ năng trong CV
-                    có quan hệ chuyên môn đủ gần để được xem là kỹ năng liên quan.
-                    Chỉ đề xuất khi có căn cứ rõ ràng; nếu không chắc chắn, bỏ qua.
+                    Với mỗi kỹ năng JD đang thiếu, rà soát các cặp trong approvedRelationships
+                    và xác định tất cả cặp có candidate skill xuất hiện trong CV với bằng chứng phù hợp.
+                    Không tự tạo cặp ngoài danh mục; không bỏ qua cặp hợp lệ chỉ để giới hạn một kết quả.
+                    Backend sẽ chọn một cặp theo priority tăng dần, requiredSkillId tăng dần,
+                    candidateSkillId tăng dần. Nếu không có cặp phù hợp, trả matches là mảng rỗng.
 
                     QUY TẮC:
                     - missingSkillId phải lấy từ danh sách missingSkills.
@@ -446,7 +448,7 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
                     - Không đề xuất kỹ năng chỉ vì chúng cùng thuộc lĩnh vực CNTT.
                     - relationReason giải thích ngắn gọn mối quan hệ chuyên môn cụ thể.
                     - Không trả về kỹ năng trùng chính nó.
-                    - Không đề xuất nhiều relatedSkillId cho cùng một missingSkillId.
+                    - Có thể đề xuất nhiều candidateSkillId cho cùng một missingSkillId nếu từng cặp đều có căn cứ.
                     - Nếu không có quan hệ phù hợp, trả matches là mảng rỗng.
 
                     ĐỊNH DẠNG ĐẦU RA:
