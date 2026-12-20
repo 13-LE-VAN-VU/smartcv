@@ -114,10 +114,12 @@ class SemanticMatchingTaskHandlerTest {
         when(missingSkill.getId()).thenReturn(10L);
         when(missingSkill.getName()).thenReturn("Java");
         when(missingSkill.getType()).thenReturn(SkillType.HARD);
+        when(missingSkill.getStatus()).thenReturn(SkillStatus.ACTIVE);
 
         when(relatedSkill.getId()).thenReturn(20L);
         when(relatedSkill.getName()).thenReturn("Spring Boot");
         when(relatedSkill.getType()).thenReturn(SkillType.HARD);
+        when(relatedSkill.getStatus()).thenReturn(SkillStatus.ACTIVE);
 
         when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
                 1L, SkillMatchStatus.MISSING
@@ -273,6 +275,7 @@ class SemanticMatchingTaskHandlerTest {
         when(eligibleCvSkill.getId()).thenReturn(30L);
         when(eligibleCvSkill.getName()).thenReturn("MySQL");
         when(eligibleCvSkill.getType()).thenReturn(SkillType.HARD);
+        when(eligibleCvSkill.getStatus()).thenReturn(SkillStatus.ACTIVE);
 
         // Repository trả về thứ tự ngược với thứ tự mong muốn.
         stubValidScenario(
