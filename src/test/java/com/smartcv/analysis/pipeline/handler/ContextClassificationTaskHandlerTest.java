@@ -231,8 +231,6 @@ class ContextClassificationTaskHandlerTest {
     @Test
     void shouldRejectAiProposalForSkillOutsideCurrentAnalysis() {
         stubValidScenario();
-        when(matchedSkill.getContext()).thenReturn(SkillContext.USED);
-        when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
                   {"skillId":101,"context":"USED","reason":"The evidence describes using Java."},
