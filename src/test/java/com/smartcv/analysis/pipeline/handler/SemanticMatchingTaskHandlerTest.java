@@ -13,12 +13,15 @@ import com.smartcv.persistence.entity.skill.SkillType;
 import com.smartcv.persistence.entity.cv.CvExtractionStatus;
 import com.smartcv.persistence.entity.skill.Skill;
 import com.smartcv.persistence.entity.skill.SkillStatus;
+import com.smartcv.persistence.entity.skill.SkillRelationship;
+import com.smartcv.persistence.entity.skill.SkillRelationshipStatus;
 import com.smartcv.persistence.repository.analysis.AnalysisRepository;
 import com.smartcv.persistence.repository.analysis.AnalysisSkillRepository;
 import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
 import com.smartcv.persistence.repository.analysis.JdSnapshotRepository;
 import com.smartcv.persistence.repository.skill.SkillRepository;
 import com.smartcv.persistence.repository.skill.SkillSynonymRepository;
+import com.smartcv.persistence.repository.skill.SkillRelationshipRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,6 +50,8 @@ class SemanticMatchingTaskHandlerTest {
     @Mock private AnalysisSkillRepository analysisSkillRepository;
     @Mock private SkillRepository skillRepository;
     @Mock private SkillSynonymRepository skillSynonymRepository;
+    @Mock private SkillRelationshipRepository skillRelationshipRepository;
+    @Mock private SkillRelationship approvedRelationship;
     @Mock private AiProvider aiProvider;
     @Mock private Analysis analysis;
     @Mock private CvSnapshot cvSnapshot;
@@ -68,6 +73,7 @@ class SemanticMatchingTaskHandlerTest {
                 analysisSkillRepository,
                 skillRepository,
                 skillSynonymRepository,
+                skillRelationshipRepository,
                 aiProvider,
                 new ObjectMapper()
         );
@@ -119,6 +125,19 @@ class SemanticMatchingTaskHandlerTest {
         when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
                 .thenReturn(activeSkills);
         when(skillSynonymRepository.findAll()).thenReturn(List.of());
+        when(approvedRelationship.getRequiredSkill()).thenReturn(missingSkill);
+        when(approvedRelationship.getCandidateSkill()).thenReturn(relatedSkill);
+        when(approvedRelationship.getRelationshipType()).thenReturn("RELATED_TO");
+        when(approvedRelationship.getRationale()).thenReturn(
+                "Verified catalog rationale: Spring Boot is an application framework in the Java ecosystem."
+        );
+        when(approvedRelationship.getPriority()).thenReturn(1);
+        when(skillRelationshipRepository
+                .findAllByRequiredSkill_IdInAndCandidateSkill_IdInAndStatusOrderByPriorityAscIdAsc(
+                        org.mockito.ArgumentMatchers.anyCollection(),
+                        org.mockito.ArgumentMatchers.anyCollection(),
+                        eq(SkillRelationshipStatus.ACTIVE)
+                )).thenReturn(List.of(approvedRelationship));
     }
 
     private void stubMissingSkillDetails() {
@@ -153,7 +172,7 @@ class SemanticMatchingTaskHandlerTest {
 
         verify(missingAnalysisSkill).updateSemanticMatchResult(
                 eq("Spring Boot"),
-                contains("Java-based framework"),
+                contains("Verified catalog rationale"),
                 contains("Spring Boot"),
                 eq("CV")
         );
@@ -233,7 +252,7 @@ class SemanticMatchingTaskHandlerTest {
 
         handler.execute(1L);
 
-        verify(aiProvider).generateText(any());
+        verifyNoInteractions(aiProvider);
         verify(missingAnalysisSkill, never())
                 .updateSemanticMatchResult(any(), any(), any(), any());
         verify(alsoMissingAnalysisSkill, never())
@@ -262,10 +281,13 @@ class SemanticMatchingTaskHandlerTest {
                 List.of(missingSkill, relatedSkill, eligibleCvSkill)
         );
         stubMissingSkillDetails();
+        when(approvedRelationship.getCandidateSkill()).thenReturn(eligibleCvSkill);
+        when(approvedRelationship.getRationale()).thenReturn("Approved Java backend mapping to MySQL.");
         when(missingAnalysisSkill.getSkillNameSnapshot()).thenReturn("Zebra");
 
         when(aiProvider.generateText(any())).thenAnswer(invocation -> {
             String prompt = invocation.getArgument(0);
+            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("\"approvedRelationships\""));
             int alphaIndex = prompt.indexOf("\"skillName\":\"Alpha\"");
             int zebraIndex = prompt.indexOf("\"skillName\":\"Zebra\"");
             org.junit.jupiter.api.Assertions.assertTrue(alphaIndex >= 0);
