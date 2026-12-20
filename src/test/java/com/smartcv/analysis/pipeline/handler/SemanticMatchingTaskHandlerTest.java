@@ -256,6 +256,67 @@ class SemanticMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldChooseHighestPriorityCandidateWhenOneJdSkillHasMultipleProposals() {
+        when(eligibleCvSkill.getId()).thenReturn(30L);
+        when(eligibleCvSkill.getName()).thenReturn("Docker");
+        when(eligibleCvSkill.getType()).thenReturn(SkillType.HARD);
+        when(eligibleCvSkill.getStatus()).thenReturn(SkillStatus.ACTIVE);
+
+        stubValidScenario(
+                "Developed Java applications using Spring Boot and Docker.",
+                List.of(missingAnalysisSkill),
+                List.of(missingSkill, relatedSkill, eligibleCvSkill)
+        );
+        stubActiveSkill(missingSkill);
+        stubActiveSkill(relatedSkill);
+        stubMissingSkillDetails();
+
+        // Spring Boot được đề xuất trước nhưng có priority thấp hơn Docker.
+        when(approvedRelationship.getPriority()).thenReturn((short) 5);
+        when(secondApprovedRelationship.getRequiredSkill()).thenReturn(missingSkill);
+        when(secondApprovedRelationship.getCandidateSkill()).thenReturn(eligibleCvSkill);
+        when(secondApprovedRelationship.getRelationshipType()).thenReturn("RELATED_TO");
+        when(secondApprovedRelationship.getRationale())
+                .thenReturn("Docker is an approved supporting skill for the JD requirement.");
+        when(secondApprovedRelationship.getPriority()).thenReturn((short) 1);
+        when(skillRelationshipRepository
+                .findAllByRequiredSkill_IdInAndCandidateSkill_IdInAndStatusOrderByPriorityAscIdAsc(
+                        org.mockito.ArgumentMatchers.anyCollection(),
+                        org.mockito.ArgumentMatchers.anyCollection(),
+                        eq(SkillRelationshipStatus.ACTIVE)
+                )).thenReturn(List.of(approvedRelationship, secondApprovedRelationship));
+
+        when(aiProvider.generateText(any())).thenReturn("""
+                {
+                  "matches": [
+                    {
+                      "missingSkillId": 10,
+                      "relatedSkillId": 20,
+                      "relationReason": "Spring Boot is related to Java."
+                    },
+                    {
+                      "missingSkillId": 10,
+                      "relatedSkillId": 30,
+                      "relationReason": "Docker supports application deployment."
+                    }
+                  ]
+                }
+                """);
+
+        handler.execute(1L);
+
+        verify(missingAnalysisSkill).updateSemanticMatchResult(
+                eq("Docker"),
+                contains("Docker is an approved supporting skill"),
+                contains("Docker"),
+                eq("CV")
+        );
+        verify(missingAnalysisSkill, never())
+                .updateSemanticMatchResult(eq("Spring Boot"), any(), any(), any());
+        verify(analysisSkillRepository).saveAll(List.of(missingAnalysisSkill));
+    }
+
+    @Test
     void shouldNotCallAiWhenNoRelatedDictionarySkillAppearsInCv() {
         stubValidScenario("Worked with databases and REST APIs.");
 
