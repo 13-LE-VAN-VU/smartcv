@@ -68,6 +68,9 @@ class ContextClassificationTaskHandlerTest {
         when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
                 .thenReturn(List.of(relatedSkill, matchedSkill, missingSkill));
 
+        when(matchedSkill.getSkill()).thenReturn(matchedDictionarySkill);
+        when(matchedDictionarySkill.getId()).thenReturn(101L);
+        when(matchedSkill.getSkillNameSnapshot()).thenReturn("Java");
         when(matchedSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MATCHED);
         when(matchedSkill.getEvidenceText()).thenReturn("Built a REST API using Java");
 
@@ -216,9 +219,6 @@ class ContextClassificationTaskHandlerTest {
         when(cvSnapshot.getExtractedText()).thenReturn("CV does not contain this evidence.");
         when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
                 .thenReturn(List.of(matchedSkill));
-        when(matchedSkill.getSkill()).thenReturn(matchedDictionarySkill);
-        when(matchedDictionarySkill.getId()).thenReturn(101L);
-        when(matchedSkill.getSkillNameSnapshot()).thenReturn("Java");
         when(matchedSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MATCHED);
         when(matchedSkill.getEvidenceText()).thenReturn("Evidence absent from source CV");
         when(matchedSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
