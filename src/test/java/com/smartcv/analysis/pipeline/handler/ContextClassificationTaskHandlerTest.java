@@ -101,9 +101,9 @@ class ContextClassificationTaskHandlerTest {
         when(aiProvider.generateText(any())).thenReturn("""
                 {
                   "classifications": [
-                    {"skillId": 11, "context": "USED", "reason": "The evidence describes building an API using Java."},
-                    {"skillId": 12, "context": "USED", "reason": "The evidence describes using Spring Boot in a project."},
-                    {"skillId": 13, "context": "USED", "reason": "Invalid because this skill has no CV evidence."}
+                    {"skillId": 101, "context": "USED", "reason": "The evidence describes building an API using Java."},
+                    {"skillId": 102, "context": "USED", "reason": "The evidence describes using Spring Boot in a project."},
+                    {"skillId": 103, "context": "USED", "reason": "Invalid because this skill has no CV evidence."}
                   ]
                 }
                 """);
@@ -125,8 +125,8 @@ class ContextClassificationTaskHandlerTest {
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
-                  {"skillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
-                  {"skillId":12,"context":"MENTIONED","reason":"The evidence only mentions Spring Boot without describing its use."}
+                  {"skillId":101,"context":"USED","reason":"The evidence describes building an API using Java."},
+                  {"skillId":102,"context":"MENTIONED","reason":"The evidence only mentions Spring Boot without describing its use."}
                 ]}
                 """);
 
@@ -142,8 +142,8 @@ class ContextClassificationTaskHandlerTest {
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
-                  {"skillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
-                  {"skillId":12,"context":"LEARNING","reason":"The evidence explicitly says the candidate is learning Spring Boot."}
+                  {"skillId":101,"context":"USED","reason":"The evidence describes building an API using Java."},
+                  {"skillId":102,"context":"LEARNING","reason":"The evidence explicitly says the candidate is learning Spring Boot."}
                 ]}
                 """);
 
@@ -159,8 +159,8 @@ class ContextClassificationTaskHandlerTest {
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
-                  {"skillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
-                  {"skillId":12,"context":"UNKNOWN","reason":"The evidence does not provide enough detail to determine usage."}
+                  {"skillId":101,"context":"USED","reason":"The evidence describes building an API using Java."},
+                  {"skillId":102,"context":"UNKNOWN","reason":"The evidence does not provide enough detail to determine usage."}
                 ]}
                 """);
 
@@ -184,8 +184,8 @@ class ContextClassificationTaskHandlerTest {
             org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("không mặc định RELATED là USED"));
             return """
                     {"classifications":[
-                      {"skillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
-                      {"skillId":12,"context":"USED","reason":"The evidence describes using Spring Boot in a project."}
+                      {"skillId":101,"context":"USED","reason":"The evidence describes building an API using Java."},
+                      {"skillId":102,"context":"USED","reason":"The evidence describes using Spring Boot in a project."}
                     ]}
                     """;
         });
@@ -236,8 +236,8 @@ class ContextClassificationTaskHandlerTest {
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
-                  {"skillId":11,"context":"USED","reason":"The evidence describes using Java."},
-                  {"skillId":12,"context":"USED","reason":"The evidence describes using Spring Boot."},
+                  {"skillId":101,"context":"USED","reason":"The evidence describes using Java."},
+                  {"skillId":102,"context":"USED","reason":"The evidence describes using Spring Boot."},
                   {"skillId":999,"context":"USED","reason":"This ID is not part of this analysis."}
                 ]}
                 """);
@@ -254,7 +254,7 @@ class ContextClassificationTaskHandlerTest {
         stubValidScenario();
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
-                  {"skillId":11,"context":"USED","reason":"The evidence describes using Java."}
+                  {"skillId":101,"context":"USED","reason":"The evidence describes using Java."}
                 ]}
                 """);
 
