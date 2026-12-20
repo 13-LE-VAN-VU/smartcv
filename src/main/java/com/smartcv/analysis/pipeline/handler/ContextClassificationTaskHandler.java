@@ -129,7 +129,7 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
 
         if (!missingClassificationIds.isEmpty()) {
             throw new IllegalStateException(
-                    "Context Classification không đầy đủ. Thiếu kết quả cho AnalysisSkill ID: "
+                    "Context Classification không đầy đủ. Thiếu kết quả cho Skill ID: "
                             + missingClassificationIds
             );
         }
