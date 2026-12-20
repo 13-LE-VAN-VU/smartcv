@@ -114,12 +114,10 @@ class SemanticMatchingTaskHandlerTest {
         when(missingSkill.getId()).thenReturn(10L);
         when(missingSkill.getName()).thenReturn("Java");
         when(missingSkill.getType()).thenReturn(SkillType.HARD);
-        when(missingSkill.getStatus()).thenReturn(SkillStatus.ACTIVE);
 
         when(relatedSkill.getId()).thenReturn(20L);
         when(relatedSkill.getName()).thenReturn("Spring Boot");
         when(relatedSkill.getType()).thenReturn(SkillType.HARD);
-        when(relatedSkill.getStatus()).thenReturn(SkillStatus.ACTIVE);
 
         when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
                 1L, SkillMatchStatus.MISSING
@@ -142,6 +140,10 @@ class SemanticMatchingTaskHandlerTest {
                 )).thenReturn(List.of(approvedRelationship));
     }
 
+    private void stubActiveSkill(Skill skill) {
+        when(skill.getStatus()).thenReturn(SkillStatus.ACTIVE);
+    }
+
     private void stubMissingSkillDetails() {
         when(missingAnalysisSkill.getSkill()).thenReturn(missingSkill);
         when(missingAnalysisSkill.getSkillNameSnapshot()).thenReturn("Java");
@@ -157,6 +159,8 @@ class SemanticMatchingTaskHandlerTest {
     @Test
     void shouldUpdateMissingSkillWhenAiProposalIsVerifiedByBackend() {
         stubValidScenario("Developed REST APIs using Spring Boot for enterprise applications.");
+        stubActiveSkill(missingSkill);
+        stubActiveSkill(relatedSkill);
         stubMissingSkillDetails();
         when(aiProvider.generateText(any())).thenReturn("""
                 {
@@ -196,6 +200,8 @@ class SemanticMatchingTaskHandlerTest {
     @Test
     void shouldIgnoreAiProposalWithSkillIdOutsideVerifiedCvCandidates() {
         stubValidScenario("Developed REST APIs using Spring Boot for enterprise applications.");
+        stubActiveSkill(missingSkill);
+        stubActiveSkill(relatedSkill);
         stubMissingSkillDetails();
         when(aiProvider.generateText(any())).thenReturn("""
                 {
@@ -271,6 +277,7 @@ class SemanticMatchingTaskHandlerTest {
                 List.of(missingAnalysisSkill, alsoMissingAnalysisSkill),
                 List.of(missingSkill, relatedSkill, eligibleCvSkill)
         );
+        stubActiveSkill(missingSkill);
         stubMissingSkillDetails();
         when(approvedRelationship.getCandidateSkill()).thenReturn(eligibleCvSkill);
         when(approvedRelationship.getRationale()).thenReturn("Approved Java backend mapping to MySQL.");
@@ -278,7 +285,7 @@ class SemanticMatchingTaskHandlerTest {
 
         when(aiProvider.generateText(any())).thenAnswer(invocation -> {
             String prompt = invocation.getArgument(0);
-            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("\"approvedRelationships\""));
+            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("approvedRelationships:"));
             int alphaIndex = prompt.indexOf("\"skillName\":\"Alpha\"");
             int zebraIndex = prompt.indexOf("\"skillName\":\"Zebra\"");
             org.junit.jupiter.api.Assertions.assertTrue(alphaIndex >= 0);
@@ -297,6 +304,8 @@ class SemanticMatchingTaskHandlerTest {
     @Test
     void shouldFailWhenGeminiReturnsInvalidJson() {
         stubValidScenario("Developed REST APIs using Spring Boot for enterprise applications.");
+        stubActiveSkill(missingSkill);
+        stubActiveSkill(relatedSkill);
         stubMissingSkillDetails();
         when(aiProvider.generateText(any())).thenReturn("not-json");
 
