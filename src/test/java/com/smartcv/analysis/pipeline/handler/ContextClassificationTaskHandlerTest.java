@@ -177,8 +177,8 @@ class ContextClassificationTaskHandlerTest {
         when(aiProvider.generateText(any())).thenAnswer(invocation -> {
             String prompt = invocation.getArgument(0);
             org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("relationReason"));
-            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("\\"skillId\\":101"));
-            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("\\"skillId\\":102"));
+            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("\"skillId\":101"));
+            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("\"skillId\":102"));
             org.junit.jupiter.api.Assertions.assertFalse(prompt.contains("analysisSkillId"));
             org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("The CV shows Spring Boot"));
             org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("không mặc định RELATED là USED"));
