@@ -23,7 +23,7 @@ class SkillRelationshipTest {
         assertSame(candidate, relationship.getCandidateSkill());
         assertEquals("RELATED_TO", relationship.getRelationshipType());
         assertEquals("Approved relationship rationale", relationship.getRationale());
-        assertEquals((short) 10, relationship.getPriority());
+        assertEquals(Short.valueOf((short) 10), relationship.getPriority());
         assertEquals(SkillRelationshipStatus.ACTIVE, relationship.getStatus());
     }
 
