@@ -1,6 +1,7 @@
 package com.smartcv.analysis.service;
 
 import com.smartcv.analysis.pipeline.handler.AnalysisTaskHandler;
+import com.smartcv.analysis.pipeline.handler.IncompleteScoreCalculationException;
 import com.smartcv.analysis.pipeline.registry.AnalysisTaskHandlerRegistry;
 import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
 
@@ -267,6 +268,36 @@ class AnalysisTaskExecutionServiceTest {
                 anyLong(),
                 any(),
                 anyString()
+        );
+    }
+
+    @Test
+    void execute_shouldRecordSpecificFailureCodeForIncompleteScoreCalculation() {
+        when(handlerRegistry.getRequiredHandler(TASK_TYPE))
+                .thenReturn(handler);
+        when(taskClaimService.claim(ANALYSIS_ID, TASK_TYPE))
+                .thenReturn(true);
+
+        doThrow(new IncompleteScoreCalculationException(
+                java.util.List.of("Related Skills", "ATS")
+        )).when(handler).execute(ANALYSIS_ID);
+
+        when(taskResultService.fail(
+                ANALYSIS_ID,
+                TASK_TYPE,
+                "SCORE_COMPONENTS_INCOMPLETE",
+                "Không thể hoàn tất Match Score. Thiếu thành phần: Related Skills, ATS"
+        )).thenReturn(true);
+
+        AnalysisTaskExecutionResult result = service.execute(ANALYSIS_ID, TASK_TYPE);
+
+        assertEquals(AnalysisTaskExecutionResult.Outcome.FAILED, result.outcome());
+        assertEquals("SCORE_COMPONENTS_INCOMPLETE", result.errorCode());
+        verify(taskResultService).fail(
+                ANALYSIS_ID,
+                TASK_TYPE,
+                "SCORE_COMPONENTS_INCOMPLETE",
+                "Không thể hoàn tất Match Score. Thiếu thành phần: Related Skills, ATS"
         );
     }
 

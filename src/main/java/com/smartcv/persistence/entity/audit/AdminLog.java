@@ -55,7 +55,7 @@ public class AdminLog {
     @Column(
             name = "target_type",
             nullable = false,
-            columnDefinition = "ENUM('USER','SKILL','SKILL_SYNONYM','SCORE_CONFIG','DISCOVERED_SKILL')"
+            columnDefinition = "ENUM('USER','SKILL','SKILL_SYNONYM','SCORE_CONFIG','DISCOVERED_SKILL','SKILL_RELATIONSHIP')"
     )
     private AdminLogTargetType targetType;
 

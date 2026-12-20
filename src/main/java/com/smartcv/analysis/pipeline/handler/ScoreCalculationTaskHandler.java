@@ -2,6 +2,7 @@ package com.smartcv.analysis.pipeline.handler;
 
 import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
 import com.smartcv.matching.scoring.ScoreCalculationService;
+import com.smartcv.matching.scoring.ScoreCalculationOutcome;
 
 import org.springframework.stereotype.Component;
 
@@ -53,6 +54,15 @@ public class ScoreCalculationTaskHandler implements AnalysisTaskHandler {
 
         // Giao toàn bộ nghiệp vụ tính điểm cho Service.
         // Nếu xảy ra lỗi, để lỗi được truyền lên tầng thực thi Task.
-        scoreCalculationService.calculateAndUpdate(analysisId);
+        ScoreCalculationOutcome outcome =
+                scoreCalculationService.calculateAndUpdate(analysisId);
+
+        if (outcome == null || !outcome.complete()) {
+            throw new IncompleteScoreCalculationException(
+                    outcome == null
+                            ? java.util.List.of("Không nhận được kết quả tính điểm")
+                            : outcome.incompleteComponents()
+            );
+        }
     }
 }

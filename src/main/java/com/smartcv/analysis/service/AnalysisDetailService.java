@@ -4,6 +4,8 @@ import com.smartcv.analysis.dto.AnalysisDetailResponse;
 import com.smartcv.persistence.entity.analysis.Analysis;
 import com.smartcv.persistence.entity.analysis.AnalysisSkill;
 import com.smartcv.persistence.entity.analysis.AnalysisTask;
+import com.smartcv.persistence.entity.analysis.SkillContext;
+import com.smartcv.persistence.entity.analysis.SkillMatchStatus;
 import com.smartcv.persistence.entity.analysis.CvSnapshot;
 import com.smartcv.persistence.entity.analysis.JdSnapshot;
 import com.smartcv.persistence.entity.ats.AtsResult;
@@ -81,13 +83,32 @@ public class AnalysisDetailService {
                 .findByAnalysis_Id(analysisId)
                 .orElse(null);
 
+        List<AnalysisSkill> analysisSkills =
+                analysisSkillRepository
+                        .findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(analysisId);
+
+        List<String> scoringWarnings = analysisSkills.stream()
+                .filter(skill -> skill.getMatchStatus() == SkillMatchStatus.MATCHED
+                        || skill.getMatchStatus() == SkillMatchStatus.RELATED)
+                .filter(skill -> skill.getContext() == SkillContext.UNKNOWN)
+                .map(AnalysisSkill::getSkillNameSnapshot)
+                .distinct()
+                .toList();
+
+        List<String> warnings = scoringWarnings.isEmpty()
+                ? List.of()
+                : List.of("Chưa xác định được ngữ cảnh sử dụng cho: "
+                        + String.join(", ", scoringWarnings)
+                        + ". Các kỹ năng này đóng góp 0 điểm cho nhóm tương ứng.");
+
         AnalysisDetailResponse.ScoreSummary scores =
                 new AnalysisDetailResponse.ScoreSummary(
                         analysis.getTotalScore(),
                         analysis.getHardSkillScore(),
                         analysis.getRelatedSkillScore(),
                         analysis.getSoftSkillScore(),
-                        analysis.getAtsScore()
+                        analysis.getAtsScore(),
+                        warnings
                 );
 
         AnalysisDetailResponse.CvSummary cv = null;
@@ -116,9 +137,7 @@ public class AnalysisDetailService {
         );
 
         List<AnalysisDetailResponse.SkillResult> skills =
-                analysisSkillRepository
-                        .findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(analysisId)
-                        .stream()
+                analysisSkills.stream()
                         .map(this::toSkillResult)
                         .toList();
 

@@ -101,8 +101,7 @@ class ContextClassificationTaskHandlerTest {
                 {
                   "classifications": [
                     {"skillId": 101, "context": "USED", "reason": "The evidence describes building an API using Java."},
-                    {"skillId": 102, "context": "USED", "reason": "The evidence describes using Spring Boot in a project."},
-                    {"skillId": 103, "context": "USED", "reason": "Invalid because this skill has no CV evidence."}
+                    {"skillId": 102, "context": "USED", "reason": "The evidence describes using Spring Boot in a project."}
                   ]
                 }
                 """);
@@ -230,10 +229,8 @@ class ContextClassificationTaskHandlerTest {
     }
 
     @Test
-    void shouldIgnoreAiProposalForSkillOutsideCurrentAnalysis() {
+    void shouldRejectAiProposalForSkillOutsideCurrentAnalysis() {
         stubValidScenario();
-        when(matchedSkill.getContext()).thenReturn(SkillContext.USED);
-        when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
                   {"skillId":101,"context":"USED","reason":"The evidence describes using Java."},
@@ -242,8 +239,25 @@ class ContextClassificationTaskHandlerTest {
                 ]}
                 """);
 
-        handler.execute(1L);
+        assertThrows(IllegalStateException.class, () -> handler.execute(1L));
 
+        verify(matchedSkill, never()).updateContext(any());
+        verify(relatedSkill, never()).updateContext(any());
+        verify(analysisSkillRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldFailWhenAiReturnsDuplicateSkillIds() {
+        stubValidScenario();
+        when(aiProvider.generateText(any())).thenReturn("""
+                {"classifications":[
+                  {"skillId":101,"context":"USED","reason":"First classification for Java."},
+                  {"skillId":101,"context":"MENTIONED","reason":"Duplicate classification for Java."},
+                  {"skillId":102,"context":"USED","reason":"The evidence describes using Spring Boot."}
+                ]}
+                """);
+
+        assertThrows(IllegalStateException.class, () -> handler.execute(1L));
         verify(matchedSkill, never()).updateContext(any());
         verify(relatedSkill, never()).updateContext(any());
         verify(analysisSkillRepository, never()).saveAll(any());

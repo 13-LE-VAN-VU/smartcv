@@ -130,8 +130,19 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
             eligibleById.put(skill.getSkill().getId(), skill);
         }
 
-        // Không chấp nhận phản hồi một phần: mọi kỹ năng đủ điều kiện
-        // phải có đúng một kết quả phân loại hợp lệ trước khi lưu bất kỳ thay đổi nào.
+        // Không chấp nhận ID ngoài tập ứng viên hoặc phản hồi một phần.
+        List<Long> unexpectedClassificationIds = proposedContexts.keySet().stream()
+                .filter(id -> !eligibleById.containsKey(id))
+                .sorted()
+                .toList();
+        if (!unexpectedClassificationIds.isEmpty()) {
+            throw new IllegalStateException(
+                    "Context Classification chứa Skill ID ngoài tập ứng viên: "
+                            + unexpectedClassificationIds
+            );
+        }
+
+        // Mọi kỹ năng đủ điều kiện phải có đúng một kết quả phân loại.
         List<Long> missingClassificationIds = eligibleById.keySet().stream()
                 .filter(id -> !proposedContexts.containsKey(id))
                 .sorted()
@@ -226,7 +237,9 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
             Map<Long, SkillContext> result = new HashMap<>();
             for (JsonNode item : classifications) {
                 if (item == null || !item.isObject()) {
-                    continue;
+                    throw new IllegalStateException(
+                            "Context Classification chứa phần tử không hợp lệ"
+                    );
                 }
 
                 JsonNode idNode = item.get("skillId");
@@ -236,20 +249,31 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
                         || contextNode == null || !contextNode.isTextual()
                         || reasonNode == null || !reasonNode.isTextual()
                         || reasonNode.asText().isBlank()) {
-                    continue;
+                    throw new IllegalStateException(
+                            "Context Classification chứa trường dữ liệu không hợp lệ"
+                    );
                 }
 
                 long id = idNode.asLong();
                 if (id <= 0) {
-                    continue;
+                    throw new IllegalStateException("Skill ID trong Context Classification không hợp lệ");
                 }
 
+                SkillContext context;
                 try {
-                    SkillContext context = SkillContext.valueOf(
+                    context = SkillContext.valueOf(
                             contextNode.asText().trim().toUpperCase(Locale.ROOT));
-                    result.putIfAbsent(id, context);
-                } catch (IllegalArgumentException ignored) {
-                    // Giá trị Enum không hợp lệ bị loại; giữ Context hiện tại.
+                } catch (IllegalArgumentException exception) {
+                    throw new IllegalStateException(
+                            "Context Classification chứa giá trị context không hợp lệ",
+                            exception
+                    );
+                }
+
+                if (result.putIfAbsent(id, context) != null) {
+                    throw new IllegalStateException(
+                            "Context Classification trả về Skill ID trùng lặp: " + id
+                    );
                 }
             }
             return result;

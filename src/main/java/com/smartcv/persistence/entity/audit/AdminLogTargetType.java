@@ -5,5 +5,6 @@ public enum AdminLogTargetType {
     SKILL,
     SKILL_SYNONYM,
     SCORE_CONFIG,
-    DISCOVERED_SKILL
+    DISCOVERED_SKILL,
+    SKILL_RELATIONSHIP
 }

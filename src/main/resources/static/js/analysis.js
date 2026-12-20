@@ -2045,11 +2045,15 @@
         // Nội dung tổng quan
         setElementText("reportSummaryTitle", "Phân tích hoàn tất");
 
+        const baseSummary = totalScore !== null && totalScore !== undefined
+            ? `Hệ thống đã hoàn thành phân tích CV "${cv.fileName || "—"}" cho vị trí "${job.jobTitle || "—"}", với điểm phù hợp ${Number(totalScore).toFixed(2)}/100.`
+            : "Hệ thống đã hoàn thành phân tích nhưng chưa có đủ dữ liệu để tính điểm tổng.";
+        const warnings = Array.isArray(scores.warnings) ? scores.warnings.filter(Boolean) : [];
         setElementText(
             "reportSummaryMessage",
-            totalScore !== null && totalScore !== undefined
-                ? `Hệ thống đã hoàn thành phân tích CV "${cv.fileName || "—"}" cho vị trí "${job.jobTitle || "—"}", với điểm phù hợp ${Number(totalScore).toFixed(2)}/100.`
-                : "Hệ thống đã hoàn thành phân tích nhưng chưa có đủ dữ liệu để tính điểm tổng."
+            warnings.length > 0
+                ? baseSummary + " Cảnh báo: " + warnings.join(" ")
+                : baseSummary
         );
     }
 

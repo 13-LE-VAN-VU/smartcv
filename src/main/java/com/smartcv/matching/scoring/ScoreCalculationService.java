@@ -61,7 +61,7 @@ public class ScoreCalculationService {
      * @param analysisId ID lượt phân tích
      */
     @Transactional
-    public void calculateAndUpdate(Long analysisId) {
+    public ScoreCalculationOutcome calculateAndUpdate(Long analysisId) {
 
         if (analysisId == null || analysisId <= 0) {
             throw new IllegalArgumentException(
@@ -125,6 +125,25 @@ public class ScoreCalculationService {
         );
 
         analysisRepository.save(analysis);
+
+        List<String> incompleteComponents = new java.util.ArrayList<>();
+        if (skillScores.hardScore() == null) {
+            incompleteComponents.add("Hard Skills");
+        }
+        if (skillScores.relatedScore() == null) {
+            incompleteComponents.add("Related Skills");
+        }
+        if (skillScores.softScore() == null) {
+            incompleteComponents.add("Soft Skills");
+        }
+        if (atsScore == null) {
+            incompleteComponents.add("ATS");
+        }
+
+        return new ScoreCalculationOutcome(
+                totalScore != null,
+                List.copyOf(incompleteComponents)
+        );
     }
 
     /**

@@ -204,7 +204,7 @@ class SkillScoreCalculatorTest {
     }
 
     @Test
-    void shouldReturnNullHardScoreWhenMatchedContextIsUnknown() {
+    void shouldTreatUnknownMatchedContextAsZeroContribution() {
 
         List<AnalysisSkill> skills = List.of(
                 createSkill(
@@ -218,13 +218,30 @@ class SkillScoreCalculatorTest {
 
         SkillScoreResult result = calculator.calculate(skills);
 
-        assertNull(result.hardScore());
+        assertEquals(new BigDecimal("0.00"), result.hardScore());
 
         // Tất cả Hard Skills đã MATCHED.
         assertEquals(
                 new BigDecimal("100.00"),
                 result.relatedScore()
         );
+    }
+
+    @Test
+    void shouldTreatUnknownRelatedContextAsZeroContribution() {
+        List<AnalysisSkill> skills = List.of(
+                createSkill(
+                        SkillType.HARD,
+                        SkillRequirement.REQUIRED,
+                        SkillContext.UNKNOWN,
+                        SkillMatchStatus.RELATED,
+                        true
+                )
+        );
+
+        SkillScoreResult result = calculator.calculate(skills);
+
+        assertEquals(new BigDecimal("0.00"), result.relatedScore());
     }
 
     @Test
