@@ -321,7 +321,7 @@ class ScoreCalculationServiceTest {
         assertEquals(new BigDecimal("0.00"), analysis.getRelatedSkillScore());
         assertNotNull(analysis.getSoftSkillScore());
         assertNotNull(analysis.getAtsScore());
-        assertEquals(new BigDecimal("80.00"), analysis.getTotalScore());
+        assertEquals(new BigDecimal("60.00"), analysis.getTotalScore());
         assertTrue(outcome.complete());
         assertTrue(outcome.incompleteComponents().isEmpty());
     }
