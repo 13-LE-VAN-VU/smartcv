@@ -17,7 +17,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -71,7 +73,15 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
 
         String cvText = validateCv(cvSnapshot);
         List<AnalysisSkill> analysisSkills = analysisSkillRepository
-                .findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(analysisId);
+                .findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(analysisId)
+                .stream()
+                .sorted(Comparator
+                        .comparing(
+                                AnalysisSkill::getSkillNameSnapshot,
+                                String.CASE_INSENSITIVE_ORDER
+                        )
+                        .thenComparing(skill -> skill.getSkill().getId()))
+                .toList();
 
         List<AnalysisSkill> eligibleSkills = new ArrayList<>();
         List<AnalysisSkill> changedSkills = new ArrayList<>();
@@ -156,7 +166,7 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
     private String buildPrompt(List<AnalysisSkill> skills) {
         List<Map<String, Object>> evidenceItems = skills.stream()
                 .map(skill -> {
-                    Map<String, Object> item = new HashMap<>();
+                    Map<String, Object> item = new LinkedHashMap<>();
                     item.put("skillId", skill.getSkill().getId());
                     item.put("skillName", skill.getSkillNameSnapshot());
                     item.put("matchStatus", skill.getMatchStatus().name());
