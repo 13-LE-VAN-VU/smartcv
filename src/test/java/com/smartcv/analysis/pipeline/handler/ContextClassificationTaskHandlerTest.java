@@ -45,7 +45,6 @@ class ContextClassificationTaskHandlerTest {
     @Mock private AnalysisSkill missingSkill;
     @Mock private Skill matchedDictionarySkill;
     @Mock private Skill relatedDictionarySkill;
-    @Mock private Skill missingDictionarySkill;
 
     private ContextClassificationTaskHandler handler;
 
@@ -69,14 +68,9 @@ class ContextClassificationTaskHandlerTest {
         when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
                 .thenReturn(List.of(relatedSkill, matchedSkill, missingSkill));
 
-        when(matchedSkill.getId()).thenReturn(11L);
-        when(matchedSkill.getSkill()).thenReturn(matchedDictionarySkill);
-        when(matchedDictionarySkill.getId()).thenReturn(101L);
-        when(matchedSkill.getSkillNameSnapshot()).thenReturn("Java");
         when(matchedSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MATCHED);
         when(matchedSkill.getEvidenceText()).thenReturn("Built a REST API using Java");
 
-        when(relatedSkill.getId()).thenReturn(12L);
         when(relatedSkill.getSkill()).thenReturn(relatedDictionarySkill);
         when(relatedDictionarySkill.getId()).thenReturn(102L);
         when(relatedSkill.getSkillNameSnapshot()).thenReturn("Spring Boot");
@@ -85,8 +79,6 @@ class ContextClassificationTaskHandlerTest {
         when(relatedSkill.getRelatedSkillName()).thenReturn("Spring Boot");
         when(relatedSkill.getRelationReason()).thenReturn("The CV shows Spring Boot, which is related to the requested framework skill.");
 
-        when(missingSkill.getSkill()).thenReturn(missingDictionarySkill);
-        when(missingDictionarySkill.getId()).thenReturn(103L);
         when(missingSkill.getSkillNameSnapshot()).thenReturn("Docker");
         when(missingSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MISSING);
         when(missingSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
@@ -206,9 +198,6 @@ class ContextClassificationTaskHandlerTest {
         when(cvSnapshot.getExtractedText()).thenReturn("Some CV text.");
         when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
                 .thenReturn(List.of(missingSkill));
-        when(missingSkill.getSkill()).thenReturn(missingDictionarySkill);
-        when(missingDictionarySkill.getId()).thenReturn(103L);
-        when(missingSkill.getSkillNameSnapshot()).thenReturn("Docker");
         when(missingSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MISSING);
         when(missingSkill.getContext()).thenReturn(SkillContext.USED);
 
