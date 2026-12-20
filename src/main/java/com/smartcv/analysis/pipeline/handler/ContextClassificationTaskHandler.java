@@ -17,7 +17,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -71,7 +73,15 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
 
         String cvText = validateCv(cvSnapshot);
         List<AnalysisSkill> analysisSkills = analysisSkillRepository
-                .findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(analysisId);
+                .findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(analysisId)
+                .stream()
+                .sorted(Comparator
+                        .comparing(
+                                AnalysisSkill::getSkillNameSnapshot,
+                                String.CASE_INSENSITIVE_ORDER
+                        )
+                        .thenComparing(skill -> skill.getSkill().getId()))
+                .toList();
 
         List<AnalysisSkill> eligibleSkills = new ArrayList<>();
         List<AnalysisSkill> changedSkills = new ArrayList<>();
@@ -117,7 +127,7 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
 
         Map<Long, AnalysisSkill> eligibleById = new HashMap<>();
         for (AnalysisSkill skill : eligibleSkills) {
-            eligibleById.put(skill.getId(), skill);
+            eligibleById.put(skill.getSkill().getId(), skill);
         }
 
         // Không chấp nhận phản hồi một phần: mọi kỹ năng đủ điều kiện
@@ -129,7 +139,7 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
 
         if (!missingClassificationIds.isEmpty()) {
             throw new IllegalStateException(
-                    "Context Classification không đầy đủ. Thiếu kết quả cho AnalysisSkill ID: "
+                    "Context Classification không đầy đủ. Thiếu kết quả cho Skill ID: "
                             + missingClassificationIds
             );
         }
@@ -156,8 +166,8 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
     private String buildPrompt(List<AnalysisSkill> skills) {
         List<Map<String, Object>> evidenceItems = skills.stream()
                 .map(skill -> {
-                    Map<String, Object> item = new HashMap<>();
-                    item.put("analysisSkillId", skill.getId());
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("skillId", skill.getSkill().getId());
                     item.put("skillName", skill.getSkillNameSnapshot());
                     item.put("matchStatus", skill.getMatchStatus().name());
                     item.put("relatedSkillName", skill.getRelatedSkillName());
@@ -188,9 +198,9 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
                     - Việc evidence nằm trong phần Projects hoặc có nhắc đến một dự án, tự nó chưa đủ để kết luận USED.
                     - Nếu evidence không thể hiện rõ ngữ cảnh sử dụng, chọn UNKNOWN; không cố tạo ra kết luận để tránh UNKNOWN.
                     - Không thay đổi Match Status và không tự tạo kỹ năng.
-                    - Mỗi analysisSkillId chỉ được trả về tối đa một lần.
+                    - Mỗi skillId chỉ được trả về tối đa một lần.
                     - Chỉ trả về JSON hợp lệ, không Markdown, theo cấu trúc:
-                      {"classifications":[{"analysisSkillId":1,"context":"USED","reason":"..."}]}
+                      {"classifications":[{"skillId":1,"context":"USED","reason":"..."}]}
                     - reason phải giải thích ngắn gọn dựa trên từ/cụm từ cụ thể trong evidence; với RELATED phải nêu rõ bằng chứng nói gì về relatedSkillName. Nếu không đủ căn cứ, chọn UNKNOWN.
 
                     Dữ liệu:
@@ -219,7 +229,7 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
                     continue;
                 }
 
-                JsonNode idNode = item.get("analysisSkillId");
+                JsonNode idNode = item.get("skillId");
                 JsonNode contextNode = item.get("context");
                 JsonNode reasonNode = item.get("reason");
                 if (idNode == null || !idNode.canConvertToLong()

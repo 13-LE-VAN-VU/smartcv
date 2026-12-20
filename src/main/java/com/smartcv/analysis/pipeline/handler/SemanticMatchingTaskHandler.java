@@ -116,6 +116,12 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
                 )
                 .stream()
                 .filter(skill -> skill.getSkillTypeSnapshot() == SkillType.HARD)
+                .sorted(Comparator
+                        .comparing(
+                                AnalysisSkill::getSkillNameSnapshot,
+                                String.CASE_INSENSITIVE_ORDER
+                        )
+                        .thenComparing(skill -> skill.getSkill().getId()))
                 .toList();
 
         if (missingHardSkills.isEmpty()) {

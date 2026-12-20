@@ -8,6 +8,7 @@ import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
 import com.smartcv.persistence.entity.analysis.CvSnapshot;
 import com.smartcv.persistence.entity.analysis.SkillContext;
 import com.smartcv.persistence.entity.analysis.SkillMatchStatus;
+import com.smartcv.persistence.entity.skill.Skill;
 import com.smartcv.persistence.entity.cv.CvExtractionStatus;
 import com.smartcv.persistence.repository.analysis.AnalysisRepository;
 import com.smartcv.persistence.repository.analysis.AnalysisSkillRepository;
@@ -42,6 +43,8 @@ class ContextClassificationTaskHandlerTest {
     @Mock private AnalysisSkill matchedSkill;
     @Mock private AnalysisSkill relatedSkill;
     @Mock private AnalysisSkill missingSkill;
+    @Mock private Skill matchedDictionarySkill;
+    @Mock private Skill relatedDictionarySkill;
 
     private ContextClassificationTaskHandler handler;
 
@@ -63,20 +66,23 @@ class ContextClassificationTaskHandlerTest {
         when(cvSnapshot.getExtractedText()).thenReturn(
                 "Built a REST API using Java and Spring Boot in a university project.");
         when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
-                .thenReturn(List.of(matchedSkill, relatedSkill, missingSkill));
+                .thenReturn(List.of(relatedSkill, matchedSkill, missingSkill));
 
-        when(matchedSkill.getId()).thenReturn(11L);
+        when(matchedSkill.getSkill()).thenReturn(matchedDictionarySkill);
+        when(matchedDictionarySkill.getId()).thenReturn(101L);
         when(matchedSkill.getSkillNameSnapshot()).thenReturn("Java");
         when(matchedSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MATCHED);
         when(matchedSkill.getEvidenceText()).thenReturn("Built a REST API using Java");
 
-        when(relatedSkill.getId()).thenReturn(12L);
+        when(relatedSkill.getSkill()).thenReturn(relatedDictionarySkill);
+        when(relatedDictionarySkill.getId()).thenReturn(102L);
         when(relatedSkill.getSkillNameSnapshot()).thenReturn("Spring Boot");
         when(relatedSkill.getMatchStatus()).thenReturn(SkillMatchStatus.RELATED);
         when(relatedSkill.getEvidenceText()).thenReturn("and Spring Boot in a university project.");
         when(relatedSkill.getRelatedSkillName()).thenReturn("Spring Boot");
         when(relatedSkill.getRelationReason()).thenReturn("The CV shows Spring Boot, which is related to the requested framework skill.");
 
+        when(missingSkill.getSkillNameSnapshot()).thenReturn("Docker");
         when(missingSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MISSING);
         when(missingSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
     }
@@ -94,9 +100,9 @@ class ContextClassificationTaskHandlerTest {
         when(aiProvider.generateText(any())).thenReturn("""
                 {
                   "classifications": [
-                    {"analysisSkillId": 11, "context": "USED", "reason": "The evidence describes building an API using Java."},
-                    {"analysisSkillId": 12, "context": "USED", "reason": "The evidence describes using Spring Boot in a project."},
-                    {"analysisSkillId": 13, "context": "USED", "reason": "Invalid because this skill has no CV evidence."}
+                    {"skillId": 101, "context": "USED", "reason": "The evidence describes building an API using Java."},
+                    {"skillId": 102, "context": "USED", "reason": "The evidence describes using Spring Boot in a project."},
+                    {"skillId": 103, "context": "USED", "reason": "Invalid because this skill has no CV evidence."}
                   ]
                 }
                 """);
@@ -118,8 +124,8 @@ class ContextClassificationTaskHandlerTest {
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
-                  {"analysisSkillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
-                  {"analysisSkillId":12,"context":"MENTIONED","reason":"The evidence only mentions Spring Boot without describing its use."}
+                  {"skillId":101,"context":"USED","reason":"The evidence describes building an API using Java."},
+                  {"skillId":102,"context":"MENTIONED","reason":"The evidence only mentions Spring Boot without describing its use."}
                 ]}
                 """);
 
@@ -135,8 +141,8 @@ class ContextClassificationTaskHandlerTest {
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
-                  {"analysisSkillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
-                  {"analysisSkillId":12,"context":"LEARNING","reason":"The evidence explicitly says the candidate is learning Spring Boot."}
+                  {"skillId":101,"context":"USED","reason":"The evidence describes building an API using Java."},
+                  {"skillId":102,"context":"LEARNING","reason":"The evidence explicitly says the candidate is learning Spring Boot."}
                 ]}
                 """);
 
@@ -152,8 +158,8 @@ class ContextClassificationTaskHandlerTest {
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
-                  {"analysisSkillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
-                  {"analysisSkillId":12,"context":"UNKNOWN","reason":"The evidence does not provide enough detail to determine usage."}
+                  {"skillId":101,"context":"USED","reason":"The evidence describes building an API using Java."},
+                  {"skillId":102,"context":"UNKNOWN","reason":"The evidence does not provide enough detail to determine usage."}
                 ]}
                 """);
 
@@ -169,13 +175,17 @@ class ContextClassificationTaskHandlerTest {
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenAnswer(invocation -> {
             String prompt = invocation.getArgument(0);
-            org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("relationReason"));
+            int javaIndex = prompt.indexOf("\"skillId\":101");
+            int springBootIndex = prompt.indexOf("\"skillId\":102");
+            org.junit.jupiter.api.Assertions.assertTrue(javaIndex >= 0);
+            org.junit.jupiter.api.Assertions.assertTrue(springBootIndex > javaIndex);
+            org.junit.jupiter.api.Assertions.assertFalse(prompt.contains("analysisSkillId"));
             org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("The CV shows Spring Boot"));
             org.junit.jupiter.api.Assertions.assertTrue(prompt.contains("không mặc định RELATED là USED"));
             return """
                     {"classifications":[
-                      {"analysisSkillId":11,"context":"USED","reason":"The evidence describes building an API using Java."},
-                      {"analysisSkillId":12,"context":"USED","reason":"The evidence describes using Spring Boot in a project."}
+                      {"skillId":101,"context":"USED","reason":"The evidence describes building an API using Java."},
+                      {"skillId":102,"context":"USED","reason":"The evidence describes using Spring Boot in a project."}
                     ]}
                     """;
         });
@@ -226,9 +236,9 @@ class ContextClassificationTaskHandlerTest {
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
-                  {"analysisSkillId":11,"context":"USED","reason":"The evidence describes using Java."},
-                  {"analysisSkillId":12,"context":"USED","reason":"The evidence describes using Spring Boot."},
-                  {"analysisSkillId":999,"context":"USED","reason":"This ID is not part of this analysis."}
+                  {"skillId":101,"context":"USED","reason":"The evidence describes using Java."},
+                  {"skillId":102,"context":"USED","reason":"The evidence describes using Spring Boot."},
+                  {"skillId":999,"context":"USED","reason":"This ID is not part of this analysis."}
                 ]}
                 """);
 
@@ -244,7 +254,7 @@ class ContextClassificationTaskHandlerTest {
         stubValidScenario();
         when(aiProvider.generateText(any())).thenReturn("""
                 {"classifications":[
-                  {"analysisSkillId":11,"context":"USED","reason":"The evidence describes using Java."}
+                  {"skillId":101,"context":"USED","reason":"The evidence describes using Java."}
                 ]}
                 """);
 
@@ -254,7 +264,7 @@ class ContextClassificationTaskHandlerTest {
         );
 
         org.junit.jupiter.api.Assertions.assertTrue(
-                exception.getMessage().contains("12")
+                exception.getMessage().contains("102")
         );
         verify(matchedSkill, never()).updateContext(any());
         verify(relatedSkill, never()).updateContext(any());
