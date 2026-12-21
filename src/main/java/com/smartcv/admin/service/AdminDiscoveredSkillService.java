@@ -110,55 +110,6 @@ public class AdminDiscoveredSkillService {
         return DiscoveredSkillResponse.from(saved);
     }
 
-    @Transactional
-    public DiscoveredSkillResponse merge(
-            Long adminId, Long discoveredSkillId,
-            Long targetSkillId, String reviewNote
-    ) {
-        DiscoveredSkill discovered = findForUpdate(discoveredSkillId);
-        requirePending(discovered);
-        Skill target = skillRepository.findById(targetSkillId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Không tìm thấy Skill đích"));
-        if (target.getStatus() != SkillStatus.ACTIVE) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Chỉ có thể gộp vào Skill đang ACTIVE");
-        }
-
-        String normalized = SkillNameNormalizer.normalize(discovered.getSkillName());
-        boolean duplicateOtherSkill = skillRepository.findAll().stream()
-                .filter(item -> !item.getId().equals(target.getId()))
-                .anyMatch(item -> normalized.equals(SkillNameNormalizer.normalize(item.getName())));
-        if (duplicateOtherSkill) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Tên kỹ năng đã thuộc một Skill khác");
-        }
-
-        boolean sameAsCanonical = normalized.equals(
-                SkillNameNormalizer.normalize(target.getName()));
-        if (!sameAsCanonical) {
-            var matchingSynonym = synonymRepository.findAll().stream()
-                    .filter(item -> normalized.equals(
-                            SkillNameNormalizer.normalize(item.getSynonym())))
-                    .findFirst();
-            if (matchingSynonym.isPresent()) {
-                if (!matchingSynonym.get().getSkill().getId().equals(target.getId())) {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                            "Tên kỹ năng đã là synonym của Skill khác");
-                }
-            } else {
-                synonymRepository.saveAndFlush(new SkillSynonym(target, discovered.getSkillName()));
-            }
-        }
-
-        String oldValue = snapshot(discovered);
-        discovered.mergeInto(target, reviewNote);
-        DiscoveredSkill saved = discoveredRepository.saveAndFlush(discovered);
-        writeLog(adminId, "MERGE_DISCOVERED_SKILL", saved,
-                oldValue, snapshot(saved), "Gộp kỹ năng AI vào Skill có sẵn");
-        return DiscoveredSkillResponse.from(saved);
-    }
-
     private DiscoveredSkill findForUpdate(Long id) {
         if (id == null || id <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ID không hợp lệ");
@@ -180,7 +131,7 @@ public class AdminDiscoveredSkillService {
     private void requirePending(DiscoveredSkill skill) {
         if (skill.getStatus() != DiscoveredSkillStatus.PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Chỉ đề xuất PENDING mới được duyệt, từ chối hoặc gộp");
+                    "Chỉ đề xuất PENDING mới được duyệt hoặc từ chối");
         }
     }
 
