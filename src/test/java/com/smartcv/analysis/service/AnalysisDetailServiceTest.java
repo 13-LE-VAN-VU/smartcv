@@ -102,7 +102,7 @@ class AnalysisDetailServiceTest {
                 service.getAnalysisDetail(ANALYSIS_ID, USER_ID);
 
         assertEquals(1, response.scores().warnings().size());
-        assertTrue(response.scores().warnings().getFirst()
+        assertTrue(response.scores().warnings().get(0)
                 .contains("Communication"));
     }
 }
