@@ -107,6 +107,23 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
+    private static final Set<String> PROJECT_EXPERIENCE_HEADINGS = Set.of(
+            "project", "projects", "experience", "work experience",
+            "professional experience", "internship", "internships"
+    );
+
+    private static final Set<String> SKILL_SECTION_HEADINGS = Set.of(
+            "skills", "technical skills", "core skills", "competencies",
+            "technologies"
+    );
+
+    private static final Set<String> CV_SECTION_HEADINGS = Set.of(
+            "professional summary", "summary", "technical skills", "skills",
+            "core skills", "competencies", "technologies", "projects", "project",
+            "education", "soft skills", "languages", "work experience",
+            "professional experience", "experience", "internship", "internships"
+    );
+
     private final AnalysisRepository analysisRepository;
     private final CvSnapshotRepository cvSnapshotRepository;
     private final JdSnapshotRepository jdSnapshotRepository;
@@ -396,6 +413,12 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
         aliases.add(skill.getName());
 
         aliases.addAll(synonyms);
+
+        // CV có thể mô tả OOP bằng cụm "object-oriented design".
+        // Chỉ bổ sung alias cụ thể này, không mở rộng fuzzy matching chung.
+        if ("object-oriented programming".equals(normalizeTerm(skill.getName()))) {
+            aliases.add("object-oriented design");
+        }
 
         return aliases.stream()
                 .filter(Objects::nonNull)
@@ -715,7 +738,7 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
                         end
                 );
 
-                int evidenceScore = scoreEvidenceContext(evidenceText);
+                int evidenceScore = scoreEvidenceContext(cvText, start, evidenceText);
 
                 // Ưu tiên đoạn có dấu hiệu áp dụng thực tế; nếu bằng điểm,
                 // giữ lần xuất hiện sớm hơn để kết quả ổn định.
@@ -791,7 +814,11 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
      * Đây không phải phân loại Context. Hàm chỉ giúp chọn một đoạn CV
      * có ích hơn để lưu vào evidence_text (Database hiện lưu một đoạn).
      */
-    private int scoreEvidenceContext(String evidenceText) {
+    private int scoreEvidenceContext(
+            String cvText,
+            int occurrenceStart,
+            String evidenceText
+    ) {
         int score = 0;
 
         if (USAGE_ACTION_PATTERN.matcher(evidenceText).find()) {
@@ -806,7 +833,52 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
             score -= 2;
         }
 
+        // Khi nội dung PDF bị ngắt dòng, tên kỹ năng trong stack công nghệ
+        // có thể không nằm cùng dòng với động từ hành động. Ưu tiên vị trí
+        // thuộc PROJECTS/EXPERIENCE hơn SUMMARY hoặc danh sách kỹ năng.
+        score += scoreSectionContext(cvText, occurrenceStart);
+
         return score;
+    }
+
+    private int scoreSectionContext(String text, int position) {
+        int currentLineStart = text.lastIndexOf(
+                '\\n',
+                Math.max(0, position - 1)
+        ) + 1;
+        int cursor = currentLineStart - 1;
+
+        // Chỉ quét ngược tối đa 50 dòng để xác định section gần nhất.
+        for (int scannedLines = 0; cursor >= 0 && scannedLines < 50; scannedLines++) {
+            int previousLineStart = text.lastIndexOf('\\n', cursor - 1) + 1;
+            String line = text.substring(previousLineStart, cursor).strip();
+            cursor = previousLineStart - 1;
+
+            if (line.isBlank()) {
+                continue;
+            }
+
+            String heading = line
+                    .replaceFirst("^#{1,6}\\\\s*", "")
+                    .replaceFirst("^[-*+•]\\\\s*", "")
+                    .replaceFirst(":$", "");
+            heading = SkillNameNormalizer.normalize(heading);
+
+            if (PROJECT_EXPERIENCE_HEADINGS.contains(heading)) {
+                return 3;
+            }
+
+            if (SKILL_SECTION_HEADINGS.contains(heading)) {
+                return -2;
+            }
+
+            // Gặp section khác thì dừng, không kế thừa nhầm heading cũ.
+            if (CV_SECTION_HEADINGS.contains(heading)) {
+                return 0;
+            }
+        }
+
+        return 0;
     }
 
     /**
