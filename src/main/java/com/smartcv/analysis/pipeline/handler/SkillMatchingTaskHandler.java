@@ -84,7 +84,34 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
      * Số ký tự tối đa lấy xung quanh kỹ năng
      * để lưu làm bằng chứng trong CV.
      */
-    private static final int EVIDENCE_CONTEXT_LENGTH = 80;
+    private static final int EVIDENCE_CONTEXT_LENGTH = 100;
+
+    /*
+     * Các động từ thường thể hiện việc áp dụng kỹ năng.
+     * Chỉ dùng để ưu tiên bằng chứng; Context Classification vẫn quyết định
+     * USED / MENTIONED / LEARNING / UNKNOWN.
+     */
+    private static final Pattern USAGE_ACTION_PATTERN = Pattern.compile(
+            "\\b(developed|implemented|built|created|designed|used|applied|integrated|"
+                    + "tested|deployed|maintained|configured|wrote|debugged|programmed|"
+                    + "automated|optimized|managed|documented)\\b"
+                    + "|đã\\s+(sử\\s+dụng|xây\\s+dựng|phát\\s+triển|triển\\s+khai|"
+                    + "thiết\\s+kế|tích\\s+hợp|kiểm\\s+thử|viết|vận\\s+dụng)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Pattern SKILL_LIST_CONTEXT_PATTERN = Pattern.compile(
+            "\\b(technical\\s+skills|core\\s+skills|skills|competencies|"
+                    + "technologies|tools|programming\\s+languages)\\b"
+                    + "|kỹ\\s+năng|công\\s+nghệ",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Pattern PRACTICAL_CONTEXT_PATTERN = Pattern.compile(
+            "\\b(project|application|system|api|module|feature|service|website|task)\\b"
+                    + "|dự\\s+án|ứng\\s+dụng|hệ\\s+thống|chức\\s+năng",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
 
     private final AnalysisRepository analysisRepository;
     private final CvSnapshotRepository cvSnapshotRepository;
@@ -667,15 +694,26 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
             List<String> aliases
     ) {
 
+        MatchEvidence bestEvidence = null;
+        int bestEvidenceScore = Integer.MIN_VALUE;
+        Set<String> visitedOccurrences = new java.util.HashSet<>();
+
+        // Quét toàn bộ lần xuất hiện của mọi alias thay vì dừng ở lần đầu tiên.
         for (String alias : aliases) {
 
             Matcher matcher = buildSkillPattern(alias)
                     .matcher(cvText);
 
-            if (matcher.find()) {
+            while (matcher.find()) {
 
                 int start = matcher.start();
                 int end = matcher.end();
+                String occurrenceKey = start + ":" + end;
+
+                // Một vị trí có thể được khớp bởi tên chính và synonym.
+                if (!visitedOccurrences.add(occurrenceKey)) {
+                    continue;
+                }
 
                 int evidenceStart = Math.max(
                         0,
@@ -691,17 +729,50 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
                         .substring(evidenceStart, evidenceEnd)
                         .strip();
 
-                return Optional.of(
-                        new MatchEvidence(
-                                evidenceText,
-                                start,
-                                end
-                        )
-                );
+                int evidenceScore = scoreEvidenceContext(evidenceText);
+
+                // Ưu tiên đoạn có dấu hiệu áp dụng thực tế; nếu bằng điểm,
+                // giữ lần xuất hiện sớm hơn để kết quả ổn định.
+                if (bestEvidence == null
+                        || evidenceScore > bestEvidenceScore
+                        || (evidenceScore == bestEvidenceScore
+                        && start < bestEvidence.start())) {
+
+                    bestEvidence = new MatchEvidence(
+                            evidenceText,
+                            start,
+                            end
+                    );
+                    bestEvidenceScore = evidenceScore;
+                }
             }
         }
 
-        return Optional.empty();
+        return Optional.ofNullable(bestEvidence);
+    }
+
+    /**
+     * Xếp hạng chất lượng ngữ cảnh của bằng chứng.
+     *
+     * Đây không phải phân loại Context. Hàm chỉ giúp chọn một đoạn CV
+     * có ích hơn để lưu vào evidence_text (Database hiện lưu một đoạn).
+     */
+    private int scoreEvidenceContext(String evidenceText) {
+        int score = 0;
+
+        if (USAGE_ACTION_PATTERN.matcher(evidenceText).find()) {
+            score += 4;
+        }
+
+        if (PRACTICAL_CONTEXT_PATTERN.matcher(evidenceText).find()) {
+            score += 1;
+        }
+
+        if (SKILL_LIST_CONTEXT_PATTERN.matcher(evidenceText).find()) {
+            score -= 2;
+        }
+
+        return score;
     }
 
     /**
