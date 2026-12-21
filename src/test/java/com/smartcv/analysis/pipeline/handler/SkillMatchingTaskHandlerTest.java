@@ -685,6 +685,22 @@ class SkillMatchingTaskHandlerTest {
 
 
     @Test
+    void shouldInheritRequiredHeadingFromNumberedSection() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent()).thenReturn("""
+                1. Required Skills
+                2. Java
+                """);
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.REQUIRED, result.getRequirement());
+    }
+
+    @Test
     void shouldInheritRequirementsHeadingAcrossMultipleBullets() {
         Skill skill = createSkill(10L, "Java");
 
