@@ -672,6 +672,62 @@ class AtsEvaluationServiceTest {
     }
 
     @Test
+    void ats04_shouldRecognizeHyphenatedSkillName() {
+        prepareSnapshot(
+                "Built backend services using Spring-Boot.",
+                1,
+                400,
+                CandidateProfile.UNKNOWN
+        );
+
+        Skill skill = mock(Skill.class);
+        when(skill.getId()).thenReturn(25L);
+        when(skill.getName()).thenReturn("Spring Boot");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+        when(skillSynonymRepository
+                .findAllBySkill_IdOrderBySynonymAsc(25L))
+                .thenReturn(List.of());
+
+        service.evaluate(ANALYSIS_ID);
+
+        assertEquals(
+                AtsResultStatus.PASS,
+                getSavedStatus("ATS-04")
+        );
+    }
+
+    @Test
+    void ats04_shouldRecognizePluralApiTerm() {
+        prepareSnapshot(
+                "Developed REST APIs for internal services.",
+                1,
+                400,
+                CandidateProfile.UNKNOWN
+        );
+
+        Skill skill = mock(Skill.class);
+        when(skill.getId()).thenReturn(26L);
+        when(skill.getName()).thenReturn("REST API");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+        when(skillSynonymRepository
+                .findAllBySkill_IdOrderBySynonymAsc(26L))
+                .thenReturn(List.of());
+
+        service.evaluate(ANALYSIS_ID);
+
+        assertEquals(
+                AtsResultStatus.PASS,
+                getSavedStatus("ATS-04")
+        );
+    }
+
+    @Test
     void ats04_shouldWarnWhenNoSkillTermIsRecognized() {
 
         prepareSnapshot(
