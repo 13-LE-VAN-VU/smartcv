@@ -192,6 +192,26 @@ class SkillMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldPreferProjectSentenceInSingleLineCvExtraction() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(cvSnapshot.getExtractedText()).thenReturn(
+                "TECHNICAL SKILLS: Java, Spring Boot. "
+                        + "PROJECTS: Built an employee management backend using Java "
+                        + "and Spring Boot to implement authentication."
+        );
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertTrue(result.getEvidenceText().contains("Built an employee management backend"));
+        assertFalse(result.getEvidenceText().contains("TECHNICAL SKILLS"));
+    }
+
+    @Test
     void shouldPreferFullProjectBulletForLongSpringDataJpaHibernateAndOopEvidence() {
         Skill springDataJpa = createSkill(60L, "Spring Data JPA");
         Skill hibernate = createSkill(61L, "Hibernate");
