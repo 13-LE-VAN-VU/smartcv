@@ -135,8 +135,8 @@ class SemanticMatchingTaskHandlerTest {
     }
 
     @Test
-    void shouldAllowOneCvSkillToSupportMultipleMissingJdSkills() {
-        stubScenario("Used Java, Docker and Spring Boot to build backend services.");
+    void shouldNotInferDockerFromGitMavenOrBackendFrameworks() {
+        stubScenario("Used Git, GitHub and Maven to build backend services with Spring Boot.");
 
         AnalysisSkill missingDocker = mock(AnalysisSkill.class);
         Skill docker = mock(Skill.class);
@@ -146,10 +146,35 @@ class SemanticMatchingTaskHandlerTest {
         when(missingDocker.getSkill()).thenReturn(docker);
         when(missingDocker.getSkillNameSnapshot()).thenReturn("Docker");
         when(missingDocker.getSkillTypeSnapshot()).thenReturn(SkillType.HARD);
-        when(missingDocker.getRequirement()).thenReturn(SkillRequirement.REQUIRED);
+        when(missingDocker.getRequirement()).thenReturn(SkillRequirement.PREFERRED);
 
-        lenient().when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
-                .thenReturn(List.of(missingSkill, docker, relatedSkill));
+        when(jdSnapshot.getJdContent()).thenReturn("Preferred qualifications: Docker.");
+        when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
+                1L, SkillMatchStatus.MISSING))
+                .thenReturn(List.of(missingDocker));
+
+        handler.execute(1L);
+
+        verifyNoInteractions(aiProvider);
+        verify(missingDocker, never())
+                .updateSemanticMatchResult(any(), any(), any(), any());
+        verify(analysisSkillRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldAllowOneCvSkillToSupportOtherMissingSkillsButKeepDockerUnmatched() {
+        stubScenario("Used Java and Spring Boot to build backend services.");
+
+        AnalysisSkill missingDocker = mock(AnalysisSkill.class);
+        Skill docker = mock(Skill.class);
+        when(docker.getId()).thenReturn(11L);
+        when(docker.getName()).thenReturn("Docker");
+        when(docker.getType()).thenReturn(SkillType.HARD);
+        when(missingDocker.getSkill()).thenReturn(docker);
+        when(missingDocker.getSkillNameSnapshot()).thenReturn("Docker");
+        when(missingDocker.getSkillTypeSnapshot()).thenReturn(SkillType.HARD);
+        when(missingDocker.getRequirement()).thenReturn(SkillRequirement.PREFERRED);
+
         when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
                 1L, SkillMatchStatus.MISSING))
                 .thenReturn(List.of(missingAnalysisSkill, missingDocker));
@@ -164,9 +189,9 @@ class SemanticMatchingTaskHandlerTest {
 
         verify(missingAnalysisSkill).updateSemanticMatchResult(
                 eq("Spring Boot"), contains("Java framework"), contains("Spring Boot"), eq("CV"));
-        verify(missingDocker).updateSemanticMatchResult(
-                eq("Spring Boot"), contains("packaged and deployed"), contains("Spring Boot"), eq("CV"));
-        verify(analysisSkillRepository).saveAll(List.of(missingDocker, missingAnalysisSkill));
+        verify(missingDocker, never())
+                .updateSemanticMatchResult(any(), any(), any(), any());
+        verify(analysisSkillRepository).saveAll(List.of(missingAnalysisSkill));
     }
 
     @Test
