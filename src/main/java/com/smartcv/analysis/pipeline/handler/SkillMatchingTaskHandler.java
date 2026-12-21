@@ -863,6 +863,9 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
                     .replaceFirst("^[-*+•]\\s*", "")
                     .replaceFirst(":$", "");
             heading = SkillNameNormalizer.normalize(heading);
+            if (heading == null) {
+                continue;
+            }
 
             if (PROJECT_EXPERIENCE_HEADINGS.contains(heading)) {
                 return 3;
