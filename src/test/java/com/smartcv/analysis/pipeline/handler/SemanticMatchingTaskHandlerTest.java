@@ -135,6 +135,59 @@ class SemanticMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldPreferProjectEvidenceOverEarlierTechnicalSkillsMention() {
+        stubScenario("""
+                Technical Skills:
+                Spring Boot
+                Projects:
+                Built and deployed a REST API using Spring Boot to implement authentication.
+                """);
+        when(aiProvider.generateText(any())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(0);
+            assertTrue(prompt.contains(
+                    "Built and deployed a REST API using Spring Boot to implement authentication."
+            ));
+            assertFalse(prompt.contains("cvEvidence\\":\\"Spring Boot\\",\\""));
+            return proposal(
+                    10,
+                    20,
+                    "Spring Boot is a Java application framework used in the project."
+            );
+        });
+
+        handler.execute(1L);
+
+        verify(missingAnalysisSkill).updateSemanticMatchResult(
+                eq("Spring Boot"),
+                contains("Java application framework"),
+                contains("Built and deployed"),
+                eq("CV")
+        );
+    }
+
+    @Test
+    void shouldRecognizeHyphenatedSkillAliasInSemanticEvidence() {
+        stubScenario("Built REST APIs using Spring-Boot for backend services.");
+        when(aiProvider.generateText(any())).thenReturn(proposal(
+                10,
+                20,
+                "Spring Boot is used as a backend framework."
+        ));
+
+        handler.execute(1L);
+
+        verify(aiProvider).generateText(argThat(prompt ->
+                prompt.contains("Built REST APIs using Spring-Boot")
+        ));
+        verify(missingAnalysisSkill).updateSemanticMatchResult(
+                eq("Spring Boot"),
+                contains("backend framework"),
+                contains("Spring-Boot"),
+                eq("CV")
+        );
+    }
+
+    @Test
     void shouldIgnoreCandidateIdOutsideVerifiedCvSkillList() {
         stubScenario("Built REST APIs using Spring Boot and worked with SQL.");
         when(aiProvider.generateText(any())).thenReturn(proposal(
