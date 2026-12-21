@@ -4,6 +4,10 @@ import com.smartcv.analysis.dto.AnalysisDetailResponse;
 import com.smartcv.persistence.entity.analysis.Analysis;
 import com.smartcv.persistence.entity.analysis.AnalysisSkill;
 import com.smartcv.persistence.entity.analysis.AnalysisTask;
+import com.smartcv.persistence.entity.analysis.AnalysisTaskStatus;
+import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
+import com.smartcv.persistence.entity.analysis.SkillContext;
+import com.smartcv.persistence.entity.analysis.SkillMatchStatus;
 import com.smartcv.persistence.entity.analysis.CvSnapshot;
 import com.smartcv.persistence.entity.analysis.JdSnapshot;
 import com.smartcv.persistence.entity.ats.AtsResult;
@@ -81,13 +85,83 @@ public class AnalysisDetailService {
                 .findByAnalysis_Id(analysisId)
                 .orElse(null);
 
+        List<AnalysisSkill> analysisSkills =
+                analysisSkillRepository
+                        .findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(analysisId);
+
+        List<AnalysisTask> tasks =
+                analysisTaskRepository
+                        .findAllByAnalysis_IdOrderByIdAsc(analysisId);
+
+        AnalysisTaskStatus semanticTaskStatus = tasks.stream()
+                .filter(task -> task.getTaskType() == AnalysisTaskType.SEMANTIC_MATCHING)
+                .map(AnalysisTask::getStatus)
+                .findFirst()
+                .orElse(null);
+
+        AnalysisTaskStatus contextTaskStatus = tasks.stream()
+                .filter(task -> task.getTaskType()
+                        == AnalysisTaskType.CONTEXT_CLASSIFICATION)
+                .map(AnalysisTask::getStatus)
+                .findFirst()
+                .orElse(null);
+
+        boolean contextClassificationFinished =
+                contextTaskStatus == AnalysisTaskStatus.COMPLETED
+                        || contextTaskStatus == AnalysisTaskStatus.FAILED
+                        || contextTaskStatus == AnalysisTaskStatus.SKIPPED
+                        || contextTaskStatus == AnalysisTaskStatus.NOT_APPLICABLE;
+
+        List<String> scoringWarnings = contextClassificationFinished
+                ? analysisSkills.stream()
+                        .filter(skill -> skill.getMatchStatus() == SkillMatchStatus.MATCHED
+                                || skill.getMatchStatus() == SkillMatchStatus.RELATED)
+                        .filter(skill -> skill.getContext() == SkillContext.UNKNOWN)
+                        .map(AnalysisSkill::getSkillNameSnapshot)
+                        .distinct()
+                        .toList()
+                : List.of();
+
+        List<String> warnings = new java.util.ArrayList<>();
+
+        if (semanticTaskStatus == AnalysisTaskStatus.FAILED) {
+            warnings.add(
+                    "Semantic Matching không hoàn thành; các kỹ năng chưa khớp "
+                            + "không được bổ sung quan hệ ngữ nghĩa."
+            );
+        } else if (semanticTaskStatus == AnalysisTaskStatus.SKIPPED) {
+            warnings.add(
+                    "Semantic Matching bị bỏ qua do bước Skill Matching chưa hoàn thành."
+            );
+        }
+
+        if (contextTaskStatus == AnalysisTaskStatus.FAILED
+                || contextTaskStatus == AnalysisTaskStatus.SKIPPED) {
+            String unknownNames = scoringWarnings.isEmpty()
+                    ? ""
+                    : " Kỹ năng chưa xác định ngữ cảnh: "
+                            + String.join(", ", scoringWarnings) + ".";
+            warnings.add(
+                    "Context Classification không hoàn thành; các kỹ năng có ngữ cảnh "
+                            + "UNKNOWN đóng góp 0 điểm." + unknownNames
+            );
+        } else if (contextTaskStatus == AnalysisTaskStatus.COMPLETED
+                && !scoringWarnings.isEmpty()) {
+            warnings.add(
+                    "Chưa xác định được ngữ cảnh sử dụng cho: "
+                            + String.join(", ", scoringWarnings)
+                            + ". Các kỹ năng này đóng góp 0 điểm cho nhóm tương ứng."
+            );
+        }
+
         AnalysisDetailResponse.ScoreSummary scores =
                 new AnalysisDetailResponse.ScoreSummary(
                         analysis.getTotalScore(),
                         analysis.getHardSkillScore(),
                         analysis.getRelatedSkillScore(),
                         analysis.getSoftSkillScore(),
-                        analysis.getAtsScore()
+                        analysis.getAtsScore(),
+                        warnings
                 );
 
         AnalysisDetailResponse.CvSummary cv = null;
@@ -116,9 +190,7 @@ public class AnalysisDetailService {
         );
 
         List<AnalysisDetailResponse.SkillResult> skills =
-                analysisSkillRepository
-                        .findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(analysisId)
-                        .stream()
+                analysisSkills.stream()
                         .map(this::toSkillResult)
                         .toList();
 
@@ -129,10 +201,8 @@ public class AnalysisDetailService {
                         .map(this::toAtsCriterion)
                         .toList();
 
-        List<AnalysisDetailResponse.TaskSummary> tasks =
-                analysisTaskRepository
-                        .findAllByAnalysis_IdOrderByIdAsc(analysisId)
-                        .stream()
+        List<AnalysisDetailResponse.TaskSummary> taskSummaries =
+                tasks.stream()
                         .map(this::toTaskSummary)
                         .toList();
 
@@ -154,7 +224,7 @@ public class AnalysisDetailService {
                 job,
                 skills,
                 atsResults,
-                tasks,
+                taskSummaries,
                 suggestions
         );
     }

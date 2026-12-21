@@ -18,6 +18,7 @@ import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
 import com.smartcv.persistence.repository.analysis.JdSnapshotRepository;
 import com.smartcv.persistence.repository.skill.SkillRepository;
 import com.smartcv.persistence.repository.skill.SkillSynonymRepository;
+import com.smartcv.skill.SkillNameNormalizer;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +27,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -56,8 +56,64 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
     private static final Pattern REQUIRED_PATTERN = Pattern.compile(
             "\\b(required|requirements?|required\\s+skills?|required\\s+qualifications?|"
                     + "mandatory|must\\s+have|must-have|essential|"
-                    + "minimum\\s+qualification|minimum\\s+qualifications)\\b",
-            Pattern.CASE_INSENSITIVE
+                    + "minimum\\s+qualification|minimum\\s+qualifications|"
+                    + "bắt\\s+buộc|cần\\s+có|phải\\s+có|yêu\\s+cầu\\s+bắt\\s+buộc)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
+    );
+
+    /*
+     * Tách các mệnh đề tương phản để phủ định của một kỹ năng không ảnh hưởng
+     * đến kỹ năng khác trong cùng câu JD, ví dụ "Java không bắt buộc, nhưng
+     * Spring Boot bắt buộc".
+     */
+    private static final Pattern REQUIREMENT_CLAUSE_BOUNDARY_PATTERN =
+            Pattern.compile(
+                    "\\b(but|however|whereas|nhưng|tuy\\s+nhiên|trong\\s+khi)\\b",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
+            );
+
+    private static final Pattern SAME_SKILL_PREFERRED_CONTINUATION_PATTERN =
+            Pattern.compile(
+                    "^\\s*(?:and\\s+)?(?:nice\\s+to\\s+have|preferred|desirable|a\\s+plus|bonus"
+                            + "|is\\s+preferred|is\\s+desirable|is\\s+an\\s+advantage"
+                            + "|ưu\\s+tiên|là\\s+lợi\\s+thế|khuyến\\s+khích)",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
+            );
+
+    private static final Pattern EXPLICIT_REQUIREMENT_PREDICATE_PATTERN =
+            Pattern.compile(
+                    "\\b(?:is|are|was|were|must|should|will|would)\\b"
+                            + ".{0,120}\\b(required|mandatory|essential|necessary|preferred|desirable)\\b"
+                            + "|\\b[\\p{L}][\\p{L}\\p{N}+#./-]*"
+                            + "(?:\\s+[\\p{L}][\\p{L}\\p{N}+#./-]*){0,3}"
+                            + "\\s+(?:required|mandatory|essential|necessary|preferred|desirable|"
+                            + "bắt\\s+buộc|cần\\s+có|phải\\s+có|ưu\\s+tiên|lợi\\s+thế)\\b",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
+            );
+
+    /*
+     * Các cách diễn đạt phủ định yêu cầu bắt buộc.
+     * Phải kiểm tra trước REQUIRED_PATTERN và kế thừa heading,
+     * nếu không "Java is not required" sẽ bị hiểu nhầm là REQUIRED.
+     */
+    private static final Pattern NOT_REQUIRED_PATTERN = Pattern.compile(
+            "\\b(?:"
+                    + "not\\s+(?!only\\b)(?:strictly\\s+)?(?:required|mandatory|essential|necessary|needed|compulsory)"
+                    + "|not\\s+an?\\s+(?:essential|required|mandatory)\\s+(?:skill|requirement)"
+                    + "|not\\s+(?:an?\\s+)?requirement"
+                    + "|not\\s+(?:always|necessarily)\\s+(?:required|mandatory|essential|necessary)"
+                    + "|no\\s+longer\\s+(?:required|mandatory|essential|necessary|needed)"
+                    + "|(?:is|are|was|were)\\s+not\\s+(?:strictly\\s+)?(?:required|mandatory|essential|necessary|needed|compulsory)"
+                    + "|(?:isn't|aren't|wasn't|weren't)\\s+(?:strictly\\s+)?(?:required|mandatory|essential|necessary|needed)"
+                    + "|(?:do|does|did)\\s+not\\s+require"
+                    + "|(?:don't|doesn't|didn't)\\s+require"
+                    + "|no\\s+(?:specific\\s+)?requirement"
+                    + "|optional"
+                    + "|not\\s+(?:a\\s+)?must[- ]have"
+                    + "|không\\s+(?:bắt\\s+buộc|cần(?:\\s+thiết)?|yêu\\s+cầu|phải\\s+có)"
+                    + "|không\\s+phải\\s+(?:là\\s+)?(?:yêu\\s+cầu|bắt\\s+buộc)"
+                    + ")\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
 
     /*
@@ -66,25 +122,75 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
     private static final Pattern PREFERRED_PATTERN = Pattern.compile(
             "\\b(preferred|preferred\\s+qualifications?|preferred\\s+skills?|"
                     + "nice\\s+to\\s+have|nice-to-have|bonus|bonus\\s+points|"
-                    + "desirable|a\\s+plus|(?:is|are|would\\s+be|will\\s+be)\\s+an\\s+advantage)\\b",
-            Pattern.CASE_INSENSITIVE
+                    + "desirable|a\\s+plus|(?:is|are|would\\s+be|will\\s+be)\\s+an\\s+advantage|"
+                    + "ưu\\s+tiên|là\\s+lợi\\s+thế|có\\s+thêm\\s+là\\s+lợi\\s+thế|khuyến\\s+khích)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
 
     private static final Pattern REQUIRED_SECTION_PATTERN = Pattern.compile(
-            "^(requirements?|required skills?|required qualifications?|minimum qualifications?)$",
-            Pattern.CASE_INSENSITIVE
+            "^(requirements?|required skills?|required qualifications?|minimum qualifications?|must have|must-haves|kỹ năng bắt buộc|yêu cầu bắt buộc|bắt buộc)$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
 
     private static final Pattern PREFERRED_SECTION_PATTERN = Pattern.compile(
-            "^(preferred qualifications?|preferred skills?|nice to have|bonus points?)$",
-            Pattern.CASE_INSENSITIVE
+            "^(preferred|preferred qualifications?|preferred skills?|nice to have|nice-to-have|bonus points?|kỹ năng ưu tiên|ưu tiên|lợi thế)$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
 
     /*
-     * Số ký tự tối đa lấy xung quanh kỹ năng
-     * để lưu làm bằng chứng trong CV.
+     * Các động từ thường thể hiện việc áp dụng kỹ năng.
+     * Chỉ dùng để ưu tiên bằng chứng; Context Classification vẫn quyết định
+     * USED / MENTIONED / LEARNING / UNKNOWN.
      */
-    private static final int EVIDENCE_CONTEXT_LENGTH = 80;
+    private static final Pattern USAGE_ACTION_PATTERN = Pattern.compile(
+            "\\b(developed|implemented|built|created|designed|used|applied|integrated|"
+                    + "tested|deployed|maintained|configured|wrote|debugged|programmed|"
+                    + "automated|optimized|managed|documented)\\b"
+                    + "|đã\\s+(sử\\s+dụng|xây\\s+dựng|phát\\s+triển|triển\\s+khai|"
+                    + "thiết\\s+kế|tích\\s+hợp|kiểm\\s+thử|viết|vận\\s+dụng)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Pattern SKILL_LIST_CONTEXT_PATTERN = Pattern.compile(
+            "\\b(technical\\s+skills|core\\s+skills|skills|competencies|"
+                    + "technologies|tools|programming\\s+languages)\\b"
+                    + "|kỹ\\s+năng|công\\s+nghệ",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Pattern PRACTICAL_CONTEXT_PATTERN = Pattern.compile(
+            "\\b(project|application|system|api|module|feature|service|website|task)\\b"
+                    + "|dự\\s+án|ứng\\s+dụng|hệ\\s+thống|chức\\s+năng",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Set<String> PROJECT_EXPERIENCE_HEADINGS = Set.of(
+            "project", "projects", "academic projects", "personal projects",
+            "selected projects", "project experience", "portfolio",
+            "experience", "work experience", "professional experience",
+            "internship", "internships"
+    );
+
+    private static final Set<String> SKILL_SECTION_HEADINGS = Set.of(
+            "skills", "technical skills", "core skills", "key skills",
+            "competencies", "core competencies", "technical competencies",
+            "skills and expertise", "skills & expertise", "technologies",
+            "tools and technologies", "tools & technologies",
+            "programming skills", "technical proficiencies"
+    );
+
+    private static final Set<String> CV_SECTION_HEADINGS = Set.of(
+            "professional summary", "summary", "profile", "professional profile",
+            "technical skills", "skills", "core skills", "key skills",
+            "competencies", "core competencies", "technical competencies",
+            "skills and expertise", "skills & expertise", "technologies",
+            "tools and technologies", "tools & technologies",
+            "programming skills", "technical proficiencies",
+            "projects", "project", "academic projects", "personal projects",
+            "selected projects", "project experience", "portfolio",
+            "education", "soft skills", "languages", "work experience",
+            "professional experience", "experience", "internship", "internships"
+    );
 
     private final AnalysisRepository analysisRepository;
     private final CvSnapshotRepository cvSnapshotRepository;
@@ -376,6 +482,12 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
 
         aliases.addAll(synonyms);
 
+        // CV có thể mô tả OOP bằng cụm "object-oriented design".
+        // Chỉ bổ sung alias cụ thể này, không mở rộng fuzzy matching chung.
+        if ("object-oriented programming".equals(normalizeTerm(skill.getName()))) {
+            aliases.add("object-oriented design");
+        }
+
         return aliases.stream()
                 .filter(Objects::nonNull)
                 .map(String::trim)
@@ -460,6 +572,15 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
                 end
         );
 
+        // Phủ định cục bộ có ưu tiên cao hơn từ khóa REQUIRED hoặc
+        // heading "Requirements" được kế thừa. Nếu JD đồng thời nói rõ
+        // kỹ năng là preferred/nice-to-have thì vẫn giữ PREFERRED.
+        if (NOT_REQUIRED_PATTERN.matcher(context).find()) {
+            return PREFERRED_PATTERN.matcher(context).find()
+                    ? SkillRequirement.PREFERRED
+                    : SkillRequirement.UNKNOWN;
+        }
+
         if (REQUIRED_PATTERN.matcher(context).find()) {
             return SkillRequirement.REQUIRED;
         }
@@ -504,7 +625,8 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
 
             String heading = line
                     .replaceFirst("^#{1,6}\\s*", "")
-                    .replaceFirst("^[-*+]\\s+", "")
+                    .replaceFirst("^\\d+(?:\\.\\d+)*[.)]?\\s*", "")
+                    .replaceFirst("^[-*+•▪◦]\\s*", "")
                     .replaceFirst(":$", "")
                     .strip();
 
@@ -526,7 +648,8 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
     private boolean isHeadingLine(String line) {
         String heading = line
                 .replaceFirst("^#{1,6}\\s*", "")
-                .replaceFirst("^[-*+]\\s+", "")
+                .replaceFirst("^\\d+(?:\\.\\d+)*[.)]?\\s*", "")
+                .replaceFirst("^[-*+•▪◦]\\s*", "")
                 .replaceFirst(":$", "")
                 .strip();
 
@@ -584,6 +707,37 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
         String currentContext = text.substring(
                 contextStart,
                 contextEnd
+        );
+
+        // Chỉ xét mệnh đề chứa kỹ năng hiện tại. Tránh để "Java is not
+        // required, but Spring Boot is required" làm cả hai kỹ năng UNKNOWN.
+        int skillOffset = start - contextStart;
+        Matcher clauseMatcher =
+                REQUIREMENT_CLAUSE_BOUNDARY_PATTERN.matcher(currentContext);
+        int relevantClauseStart = 0;
+        int relevantClauseEnd = currentContext.length();
+
+        while (clauseMatcher.find()) {
+            if (clauseMatcher.start() < skillOffset) {
+                relevantClauseStart = clauseMatcher.end();
+            } else {
+                String followingClause =
+                        currentContext.substring(clauseMatcher.end());
+                // "not required but nice to have" vẫn nói về cùng kỹ năng.
+                // Chỉ tách khi mệnh đề sau có chủ ngữ/predicate yêu cầu riêng.
+                if (!SAME_SKILL_PREFERRED_CONTINUATION_PATTERN
+                        .matcher(followingClause).find()
+                        && EXPLICIT_REQUIREMENT_PREDICATE_PATTERN
+                        .matcher(followingClause).find()) {
+                    relevantClauseEnd = clauseMatcher.start();
+                    break;
+                }
+            }
+        }
+
+        currentContext = currentContext.substring(
+                relevantClauseStart,
+                relevantClauseEnd
         );
 
         /*
@@ -667,41 +821,178 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
             List<String> aliases
     ) {
 
+        MatchEvidence bestEvidence = null;
+        int bestEvidenceScore = Integer.MIN_VALUE;
+        Set<String> visitedOccurrences = new java.util.HashSet<>();
+
+        // Quét toàn bộ lần xuất hiện của mọi alias thay vì dừng ở lần đầu tiên.
         for (String alias : aliases) {
 
             Matcher matcher = buildSkillPattern(alias)
                     .matcher(cvText);
 
-            if (matcher.find()) {
+            while (matcher.find()) {
 
                 int start = matcher.start();
                 int end = matcher.end();
+                String occurrenceKey = start + ":" + end;
 
-                int evidenceStart = Math.max(
-                        0,
-                        start - EVIDENCE_CONTEXT_LENGTH
+                // Một vị trí có thể được khớp bởi tên chính và synonym.
+                if (!visitedOccurrences.add(occurrenceKey)) {
+                    continue;
+                }
+
+                String evidenceText = extractEvidenceContext(
+                        cvText,
+                        start,
+                        end
                 );
 
-                int evidenceEnd = Math.min(
-                        cvText.length(),
-                        end + EVIDENCE_CONTEXT_LENGTH
-                );
+                int evidenceScore = scoreEvidenceContext(cvText, start, evidenceText);
 
-                String evidenceText = cvText
-                        .substring(evidenceStart, evidenceEnd)
-                        .strip();
+                // Ưu tiên đoạn có dấu hiệu áp dụng thực tế; nếu bằng điểm,
+                // giữ lần xuất hiện sớm hơn để kết quả ổn định.
+                if (bestEvidence == null
+                        || evidenceScore > bestEvidenceScore
+                        || (evidenceScore == bestEvidenceScore
+                        && start < bestEvidence.start())) {
 
-                return Optional.of(
-                        new MatchEvidence(
-                                evidenceText,
-                                start,
-                                end
-                        )
-                );
+                    bestEvidence = new MatchEvidence(
+                            evidenceText,
+                            start,
+                            end
+                    );
+                    bestEvidenceScore = evidenceScore;
+                }
             }
         }
 
-        return Optional.empty();
+        return Optional.ofNullable(bestEvidence);
+    }
+
+    /**
+     * Lấy toàn bộ dòng chứa kỹ năng làm bằng chứng.
+     *
+     * Không cắt cửa sổ ký tự cố định quanh tên kỹ năng vì động từ hành động
+     * có thể nằm ở đầu bullet, cách tên kỹ năng hơn 100 ký tự. Giữ nguyên
+     * dòng/bullet giúp bộ xếp hạng đánh giá được ngữ cảnh đầy đủ hơn.
+     */
+    private String extractEvidenceContext(
+            String text,
+            int start,
+            int end
+    ) {
+        int lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+        int lineEnd = text.indexOf('\n', end);
+
+        if (lineEnd < 0) {
+            lineEnd = text.length();
+        }
+
+        String lineContext = text.substring(lineStart, lineEnd).strip();
+
+        // PDFBox đôi khi trích xuất toàn bộ CV thành một dòng.
+        // Khi đó phải tách theo câu để không dùng cùng một đoạn cho cả
+        // lần xuất hiện trong Skills và lần xuất hiện trong Projects.
+        if (lineContext.length() > 1200 || text.indexOf('\n') < 0) {
+            int sentenceStart = lineStart;
+            for (int i = start - 1; i >= lineStart; i--) {
+                char c = text.charAt(i);
+                if (c == '.' || c == '!' || c == '?' || c == ';') {
+                    sentenceStart = i + 1;
+                    break;
+                }
+            }
+
+            int sentenceEnd = lineEnd;
+            for (int i = end; i < lineEnd; i++) {
+                char c = text.charAt(i);
+                if (c == '.' || c == '!' || c == '?' || c == ';') {
+                    sentenceEnd = i + 1;
+                    break;
+                }
+            }
+
+            return text.substring(sentenceStart, sentenceEnd).strip();
+        }
+
+        return lineContext;
+    }
+
+    /**
+     * Xếp hạng chất lượng ngữ cảnh của bằng chứng.
+     *
+     * Đây không phải phân loại Context. Hàm chỉ giúp chọn một đoạn CV
+     * có ích hơn để lưu vào evidence_text (Database hiện lưu một đoạn).
+     */
+    private int scoreEvidenceContext(
+            String cvText,
+            int occurrenceStart,
+            String evidenceText
+    ) {
+        int score = 0;
+
+        if (USAGE_ACTION_PATTERN.matcher(evidenceText).find()) {
+            score += 4;
+        }
+
+        if (PRACTICAL_CONTEXT_PATTERN.matcher(evidenceText).find()) {
+            score += 1;
+        }
+
+        if (SKILL_LIST_CONTEXT_PATTERN.matcher(evidenceText).find()) {
+            score -= 2;
+        }
+
+        // Khi nội dung PDF bị ngắt dòng, tên kỹ năng trong stack công nghệ
+        // có thể không nằm cùng dòng với động từ hành động. Ưu tiên vị trí
+        // thuộc PROJECTS/EXPERIENCE hơn SUMMARY hoặc danh sách kỹ năng.
+        score += scoreSectionContext(cvText, occurrenceStart);
+
+        return score;
+    }
+
+    private int scoreSectionContext(String text, int position) {
+        int currentLineStart = text.lastIndexOf(
+                '\n',
+                Math.max(0, position - 1)
+        ) + 1;
+        int cursor = currentLineStart - 1;
+
+        // Chỉ quét ngược tối đa 50 dòng để xác định section gần nhất.
+        for (int scannedLines = 0; cursor >= 0 && scannedLines < 50; scannedLines++) {
+            int previousLineStart = text.lastIndexOf('\n', cursor - 1) + 1;
+            String line = text.substring(previousLineStart, cursor).strip();
+            cursor = previousLineStart - 1;
+
+            if (line.isBlank()) {
+                continue;
+            }
+
+            String heading = line
+                    .replaceFirst("^#{1,6}\\s*", "")
+                    .replaceFirst("^[-*+•]\\s*", "")
+                    .replaceFirst(":$", "");
+            heading = SkillNameNormalizer.normalize(heading);
+            if (heading == null) {
+                continue;
+            }
+
+            if (PROJECT_EXPERIENCE_HEADINGS.contains(heading)) {
+                return 3;
+            }
+
+            if (SKILL_SECTION_HEADINGS.contains(heading)) {
+                return -2;
+            }
+
+            // Gặp section khác thì dừng, không kế thừa nhầm heading cũ.
+            if (CV_SECTION_HEADINGS.contains(heading)) {
+                return 0;
+            }
+        }
+
+        return 0;
     }
 
     /**
@@ -720,7 +1011,12 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
      */
     private Pattern buildSkillPattern(String alias) {
 
-        String[] tokens = alias.trim().split("\\s+");
+        String normalizedAlias = SkillNameNormalizer.normalize(alias);
+        if (normalizedAlias == null) {
+            return Pattern.compile("(?!)");
+        }
+
+        String[] tokens = normalizedAlias.split("\\s+");
 
         /*
          * Cho phép các cụm nhiều từ được viết với khoảng trắng,
@@ -738,6 +1034,12 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
             }
 
             expression.append(Pattern.quote(tokens[i]));
+
+            // API thường xuất hiện ở dạng số nhiều "APIs" trong JD/CV.
+            // Chỉ mở rộng acronym API để tránh plural hóa bừa mọi tên kỹ năng.
+            if (tokens[i].equals("api")) {
+                expression.append("(?:s)?");
+            }
         }
 
         String javaEditionExclusion = "";
@@ -766,10 +1068,7 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
      * Chuẩn hóa chuỗi để so sánh synonym.
      */
     private String normalizeTerm(String value) {
-
-        return value.trim()
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("\\s+", " ");
+        return SkillNameNormalizer.normalize(value);
     }
 
     /**

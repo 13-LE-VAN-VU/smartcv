@@ -55,6 +55,7 @@ class CvImprovementSuggestionTaskHandlerTest {
     @Mock private CvSnapshot cvSnapshot;
     @Mock private JdSnapshot jdSnapshot;
     @Mock private AnalysisSkill missingSkill;
+    @Mock private AnalysisSkill matchedSkill;
 
     private CvImprovementSuggestionTaskHandler handler;
 
@@ -107,6 +108,12 @@ class CvImprovementSuggestionTaskHandlerTest {
         when(missingSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
         when(missingSkill.getRelatedSkillName()).thenReturn(null);
         when(missingSkill.getEvidenceText()).thenReturn(null);
+    }
+
+    private void stubMatchedSkill() {
+        when(matchedSkill.getId()).thenReturn(202L);
+        when(matchedSkill.getSkillNameSnapshot()).thenReturn("Spring Boot");
+        when(matchedSkill.getMatchStatus()).thenReturn(SkillMatchStatus.MATCHED);
     }
 
     @Test
@@ -188,6 +195,66 @@ class CvImprovementSuggestionTaskHandlerTest {
         );
         assertTrue(captor.getValue().get(0).evidenceText()
                 .contains("Built a REST API using Java"));
+    }
+
+    @Test
+    void shouldRejectSuggestionToAddSkillAlreadyMatched() {
+        stubMatchedSkill();
+        stubBase(List.of(matchedSkill));
+
+        when(aiProvider.generateText(any())).thenReturn("""
+                {"suggestions":[
+                  {
+                    "suggestionType":"CV_CONTENT",
+                    "content":"Thêm Spring Boot vào mục Technical Skills.",
+                    "priority":"MEDIUM",
+                    "analysisSkillId":202,
+                    "evidenceSource":"CV",
+                    "evidenceText":"Spring Boot"
+                  }
+                ]}
+                """);
+
+        handler.execute(1L);
+
+        verify(persistenceService, never())
+                .saveAiSuggestions(any(), anyList());
+    }
+
+    @Test
+    void shouldKeepSuggestionThatClarifiesEvidenceForMatchedSkill() {
+        stubMatchedSkill();
+        stubBase(List.of(matchedSkill));
+
+        when(aiProvider.generateText(any())).thenReturn("""
+                {"suggestions":[
+                  {
+                    "suggestionType":"CV_CONTENT",
+                    "content":"Nêu rõ vai trò cá nhân khi sử dụng Spring Boot trong dự án.",
+                    "priority":"MEDIUM",
+                    "analysisSkillId":202,
+                    "evidenceSource":"CV",
+                    "evidenceText":"Built a REST API using Java and Spring Boot"
+                  }
+                ]}
+                """);
+
+        handler.execute(1L);
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        ArgumentCaptor<List<SuggestionCommand>> captor =
+                (ArgumentCaptor) ArgumentCaptor.forClass(List.class);
+
+        verify(persistenceService).saveAiSuggestions(
+                org.mockito.ArgumentMatchers.eq(1L),
+                captor.capture()
+        );
+
+        assertEquals(1, captor.getValue().size());
+        assertEquals(
+                "Nêu rõ vai trò cá nhân khi sử dụng Spring Boot trong dự án.",
+                captor.getValue().get(0).content()
+        );
     }
 
     @Test

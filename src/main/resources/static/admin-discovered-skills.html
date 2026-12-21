@@ -17,21 +17,11 @@
 
         <div class="admin-nav-label">Khu vực quản trị</div>
         <nav class="admin-nav" aria-label="Điều hướng quản trị">
-            <a href="/admin-dashboard.html">
-                <span class="nav-index">01</span><span>Tổng quan</span>
-            </a>
-            <a href="/admin-users.html" >
-                <span class="nav-index">02</span><span>Quản lý người dùng</span>
-            </a>
-            <a href="/admin-skills.html">
-                <span class="nav-index">03</span><span>Từ điển kỹ năng</span>
-            </a>
-            <a href="/admin-discovered-skills.html" class="active" aria-current="page">
-                <span class="nav-index">04</span><span>Đề xuất kỹ năng AI</span>
-            </a>
-            <a href="/admin-review-history.html">
-                <span class="nav-index">05</span><span>Lịch sử kiểm duyệt</span>
-            </a>
+            <a href="/admin-dashboard.html"><span class="nav-index">01</span><span>Tổng quan</span></a>
+            <a href="/admin-users.html"><span class="nav-index">02</span><span>Quản lý người dùng</span></a>
+            <a href="/admin-skills.html"><span class="nav-index">03</span><span>Từ điển kỹ năng</span></a>
+            <a href="/admin-discovered-skills.html" class="active" aria-current="page"><span class="nav-index">04</span><span>Đề xuất kỹ năng AI</span></a>
+            <a href="/admin-score-config.html"><span class="nav-index">05</span><span>Trọng số Match Score</span></a>
         </nav>
 
         <a class="admin-user-link" href="/dashboard.html">
@@ -82,8 +72,7 @@
                         <span class="eyebrow">AI SKILL DISCOVERY</span>
                         <h2>Đề xuất kỹ năng</h2>
                         <p>
-                            Kiểm tra đề xuất và quyết định thêm mới, từ chối
-                            hoặc gộp vào kỹ năng hiện có.
+                            Kiểm tra đề xuất và quyết định thêm mới vào Từ điển kỹ năng hoặc từ chối.
                         </p>
                     </div>
                 </div>
@@ -101,7 +90,7 @@
                             <option value="PENDING">Pending</option>
                             <option value="APPROVED">Approved</option>
                             <option value="REJECTED">Rejected</option>
-                            <option value="MERGED">Merged</option>
+                            <option value="MERGED">Merged (legacy)</option>
                         </select>
                     </div>
 
@@ -205,13 +194,6 @@
                                 <label for="approveDescription">Mô tả</label>
                                 <textarea id="approveDescription" maxlength="2000"></textarea>
                             </div>
-                        </div>
-
-                        <div id="mergeFields" hidden class="field">
-                            <label for="mergeTarget">Kỹ năng đích (chỉ ACTIVE) *</label>
-                            <select id="mergeTarget">
-                                <option value="">Đang tải danh sách...</option>
-                            </select>
                         </div>
 
                         <div class="field" style="margin-top:13px">

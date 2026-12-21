@@ -2,6 +2,7 @@ package com.smartcv.analysis.pipeline;
 
 import com.smartcv.analysis.service.AnalysisFinalizationService;
 import com.smartcv.analysis.service.AnalysisTaskExecutionService;
+import com.smartcv.analysis.service.AnalysisTaskExecutionResult;
 import com.smartcv.analysis.service.AnalysisTaskResultService;
 import com.smartcv.persistence.entity.analysis.AnalysisStatus;
 import com.smartcv.persistence.entity.analysis.AnalysisTaskStatus;
@@ -179,6 +180,87 @@ class AnalysisOrchestratorTest {
 
         verify(skillDiscoveryAsyncDispatcher)
                 .dispatch(ANALYSIS_ID);
+    }
+
+    /**
+     * Semantic/Context là bước AI bổ sung. Khi một hoặc cả hai lỗi,
+     * Java Skill Matching và ATS vẫn phải cho phép tính điểm cơ bản.
+     */
+    @Test
+    void shouldCalculateBaselineScoreWhenAiEnrichmentTasksFail() {
+        when(taskResultService.getStatus(
+                ANALYSIS_ID,
+                AnalysisTaskType.SEMANTIC_MATCHING
+        )).thenReturn(AnalysisTaskStatus.FAILED);
+
+        when(taskResultService.getStatus(
+                ANALYSIS_ID,
+                AnalysisTaskType.CONTEXT_CLASSIFICATION
+        )).thenReturn(AnalysisTaskStatus.FAILED);
+
+        when(taskResultService.getStatus(
+                ANALYSIS_ID,
+                AnalysisTaskType.SCORE_CALCULATION
+        )).thenReturn(
+                AnalysisTaskStatus.PENDING,
+                AnalysisTaskStatus.COMPLETED
+        );
+
+        when(taskExecutionService.execute(
+                ANALYSIS_ID,
+                AnalysisTaskType.SCORE_CALCULATION
+        )).thenReturn(AnalysisTaskExecutionResult.completed(
+                ANALYSIS_ID,
+                AnalysisTaskType.SCORE_CALCULATION,
+                "Baseline score calculated"
+        ));
+
+        when(finalizationService.finalizeAnalysis(ANALYSIS_ID))
+                .thenReturn(AnalysisStatus.PARTIAL);
+
+        assertDoesNotThrow(() -> orchestrator.execute(ANALYSIS_ID));
+
+        verify(taskExecutionService).execute(
+                ANALYSIS_ID,
+                AnalysisTaskType.SCORE_CALCULATION
+        );
+        verify(finalizationService).finalizeAnalysis(ANALYSIS_ID);
+    }
+
+    @Test
+    void shouldRunContextClassificationWhenSemanticMatchingFails() {
+        when(taskResultService.getStatus(
+                ANALYSIS_ID,
+                AnalysisTaskType.SEMANTIC_MATCHING
+        )).thenReturn(AnalysisTaskStatus.FAILED);
+
+        when(taskResultService.getStatus(
+                ANALYSIS_ID,
+                AnalysisTaskType.CONTEXT_CLASSIFICATION
+        )).thenReturn(
+                AnalysisTaskStatus.PENDING,
+                AnalysisTaskStatus.COMPLETED
+        );
+
+        when(taskExecutionService.execute(
+                ANALYSIS_ID,
+                AnalysisTaskType.CONTEXT_CLASSIFICATION
+        )).thenReturn(AnalysisTaskExecutionResult.completed(
+                ANALYSIS_ID,
+                AnalysisTaskType.CONTEXT_CLASSIFICATION,
+                "Direct skill contexts classified"
+        ));
+
+        when(finalizationService.finalizeAnalysis(ANALYSIS_ID))
+                .thenReturn(AnalysisStatus.PARTIAL);
+
+        assertDoesNotThrow(() -> orchestrator.execute(ANALYSIS_ID));
+
+        verify(taskExecutionService).execute(
+                ANALYSIS_ID,
+                AnalysisTaskType.CONTEXT_CLASSIFICATION
+        );
+        verify(finalizationService).finalizeAnalysis(ANALYSIS_ID);
     }
 
     /**

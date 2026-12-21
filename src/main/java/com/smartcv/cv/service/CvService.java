@@ -163,7 +163,7 @@ public class CvService {
         if (file.getSize() > maxFileSizeBytes) {
             throw new ResponseStatusException(
                     HttpStatus.PAYLOAD_TOO_LARGE,
-                    "Dung lượng CV không được vượt quá 10 MB."
+                    "Dung lượng CV vượt quá giới hạn cho phép."
             );
         }
 

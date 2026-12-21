@@ -115,42 +115,6 @@ class AdminDiscoveredSkillServiceTest {
     }
 
     @Test
-    void mergeShouldCreateSynonymAndLinkExistingSkill() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(mock(User.class)));
-        DiscoveredSkill discovered = pending("K8s");
-        Skill target = activeSkill(5L, "Kubernetes");
-        when(discoveredRepository.findByIdWithLock(10L)).thenReturn(Optional.of(discovered));
-        when(skillRepository.findById(5L)).thenReturn(Optional.of(target));
-        when(skillRepository.findAll()).thenReturn(List.of(target));
-        when(synonymRepository.findAll()).thenReturn(List.of());
-        when(synonymRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(discoveredRepository.saveAndFlush(any(DiscoveredSkill.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        var response = service.merge(1L, 10L, 5L, "Equivalent abbreviation");
-
-        assertEquals(DiscoveredSkillStatus.MERGED, response.status());
-        assertEquals(5L, response.resolvedSkillId());
-        verify(synonymRepository).saveAndFlush(any());
-        verify(adminLogRepository).save(any(AdminLog.class));
-    }
-
-    @Test
-    void mergeShouldRejectInactiveTarget() {
-        DiscoveredSkill discovered = pending("K8s");
-        Skill target = new Skill("Kubernetes", SkillType.HARD, null);
-        target.changeStatus(SkillStatus.INACTIVE);
-        when(discoveredRepository.findByIdWithLock(10L)).thenReturn(Optional.of(discovered));
-        when(skillRepository.findById(5L)).thenReturn(Optional.of(target));
-
-        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
-                () -> service.merge(1L, 10L, 5L, null));
-
-        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
-        verifyNoInteractions(adminLogRepository);
-    }
-
-    @Test
     void moderationShouldRejectAlreadyReviewedProposal() {
         DiscoveredSkill discovered = pending("Terraform");
         discovered.reject("Already reviewed");

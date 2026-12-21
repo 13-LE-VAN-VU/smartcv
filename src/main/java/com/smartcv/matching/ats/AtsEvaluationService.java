@@ -14,14 +14,18 @@ import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
 import com.smartcv.persistence.repository.ats.AtsResultRepository;
 import com.smartcv.persistence.repository.skill.SkillRepository;
 import com.smartcv.persistence.repository.skill.SkillSynonymRepository;
+import com.smartcv.skill.SkillNameNormalizer;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -309,35 +313,27 @@ public class AtsEvaluationService {
             CandidateProfile profile
     ) {
 
-        Set<String> expectedSections =
+        Map<String, Set<String>> expectedSections =
                 getExpectedSections(profile);
 
         /*
-         * Chuẩn hóa từng dòng riêng biệt.
-         * Không chuẩn hóa toàn bộ CV thành một dòng,
-         * vì cần giữ ranh giới dòng để nhận diện tiêu đề.
+         * Chuẩn hóa từng dòng riêng biệt và ánh xạ alias về một section
+         * chuẩn. Nhiều heading đồng nghĩa không được đếm thành nhiều mục.
          */
-        Set<String> normalizedLines = new LinkedHashSet<>();
+        Map<String, String> canonicalByAlias = new HashMap<>();
+        expectedSections.forEach((canonical, aliases) ->
+                aliases.forEach(alias ->
+                        canonicalByAlias.put(normalizeSectionHeading(alias), canonical)
+                )
+        );
+
+        Set<String> detectedSections = new LinkedHashSet<>();
 
         for (String line : cvText.split("\\R")) {
-
-            String normalizedLine = normalize(line)
-                    .replaceAll("[:：]+$", "")
-                    .trim();
-
-            if (!normalizedLine.isEmpty()) {
-                normalizedLines.add(normalizedLine);
-            }
-        }
-
-        List<String> detectedSections = new ArrayList<>();
-
-        for (String section : expectedSections) {
-
-            String normalizedSection = normalize(section);
-
-            if (normalizedLines.contains(normalizedSection)) {
-                detectedSections.add(section);
+            String normalizedLine = normalizeSectionHeading(line);
+            String canonical = canonicalByAlias.get(normalizedLine);
+            if (canonical != null) {
+                detectedSections.add(canonical);
             }
         }
 
@@ -374,49 +370,89 @@ public class AtsEvaluationService {
     /**
      * Danh sách tiêu đề mục tham chiếu theo hồ sơ ứng viên.
      */
-    private Set<String> getExpectedSections(
+    private Map<String, Set<String>> getExpectedSections(
             CandidateProfile profile
     ) {
+        Map<String, Set<String>> allSections = new LinkedHashMap<>();
+        allSections.put("Education", Set.of(
+                "Education", "Academic Background", "Educational Background",
+                "Academic Qualifications", "Học vấn", "Trình độ học vấn"
+        ));
+        allSections.put("Experience", Set.of(
+                "Experience", "Work Experience", "Professional Experience",
+                "Employment History", "Career History", "Work History",
+                "Relevant Experience", "Kinh nghiệm", "Kinh nghiệm làm việc"
+        ));
+        allSections.put("Internship", Set.of(
+                "Internship", "Internships", "Thực tập", "Kinh nghiệm thực tập"
+        ));
+        allSections.put("Projects", Set.of(
+                "Projects", "Project", "Academic Projects", "Personal Projects",
+                "Selected Projects", "Project Experience", "Portfolio",
+                "Dự án", "Các dự án", "Dự án cá nhân"
+        ));
+        allSections.put("Skills", Set.of(
+                "Skills", "Technical Skills", "Core Skills", "Key Skills",
+                "Competencies", "Core Competencies", "Technical Competencies",
+                "Skills and Expertise", "Skills & Expertise", "Technologies",
+                "Tools and Technologies", "Tools & Technologies",
+                "Programming Skills", "Technical Proficiencies",
+                "Kỹ năng", "Kỹ năng chuyên môn", "Kỹ năng kỹ thuật", "Công nghệ"
+        ));
+        allSections.put("Certifications", Set.of(
+                "Certifications", "Certificates", "Licenses",
+                "Licenses and Certifications", "Licenses & Certifications",
+                "Professional Certifications", "Chứng chỉ"
+        ));
+        allSections.put("Summary", Set.of(
+                "Summary", "Professional Summary", "Profile",
+                "Professional Profile", "About Me", "Career Objective",
+                "Objective", "Tóm tắt", "Giới thiệu bản thân",
+                "Mục tiêu nghề nghiệp"
+        ));
 
-        Set<String> sections = new LinkedHashSet<>();
-
+        List<String> expectedOrder;
         if (profile == CandidateProfile.EARLY_CAREER) {
-
-            sections.addAll(List.of(
-                    "Education",
-                    "Experience",
-                    "Internship",
-                    "Projects",
-                    "Skills",
-                    "Certifications"
-            ));
-
+            expectedOrder = List.of(
+                    "Education", "Experience", "Internship",
+                    "Projects", "Skills", "Certifications"
+            );
         } else if (profile == CandidateProfile.EXPERIENCED) {
-
-            sections.addAll(List.of(
-                    "Work Experience",
-                    "Experience",
-                    "Skills",
-                    "Education",
-                    "Summary",
-                    "Certifications",
-                    "Projects"
-            ));
-
+            expectedOrder = List.of(
+                    "Experience", "Skills", "Education",
+                    "Summary", "Certifications", "Projects"
+            );
         } else {
-
-            sections.addAll(List.of(
-                    "Education",
-                    "Experience",
-                    "Work Experience",
-                    "Skills",
-                    "Projects",
-                    "Summary",
-                    "Certifications"
-            ));
+            expectedOrder = List.of(
+                    "Education", "Experience", "Skills",
+                    "Projects", "Summary", "Certifications"
+            );
         }
 
-        return sections;
+        Map<String, Set<String>> expected = new LinkedHashMap<>();
+        for (String section : expectedOrder) {
+            expected.put(section, allSections.get(section));
+        }
+        return expected;
+    }
+
+    /**
+     * Chuẩn hóa heading, không chuẩn hóa nội dung bullet thông thường.
+     * Hỗ trợ Markdown, số thứ tự, bullet và dấu hai chấm cuối dòng.
+     */
+    private String normalizeSectionHeading(String line) {
+        if (line == null) {
+            return "";
+        }
+
+        String normalized = normalize(line)
+                .replaceFirst("^#{1,6}\\s*", "")
+                .replaceFirst("^\\d+(?:\\.\\d+)*[.)]?\\s*", "")
+                .replaceFirst("^[-*+•▪◦]\\s*", "")
+                .replaceAll("[:：]+$", "")
+                .trim();
+
+        return normalized;
     }
 
     // =========================================================
@@ -675,23 +711,37 @@ public class AtsEvaluationService {
             return false;
         }
 
-        String[] words = term.trim().split("\\s+");
+        String normalizedTerm = SkillNameNormalizer.normalize(term);
+        if (normalizedTerm == null) {
+            return false;
+        }
 
+        String[] words = normalizedTerm.split("\\s+");
+        String tokenSeparator = "[\\s\\-\\u2010-\\u2015_/]+";
         StringBuilder regex = new StringBuilder();
 
         for (int i = 0; i < words.length; i++) {
-
             if (i > 0) {
-                regex.append("\\s+");
+                regex.append(tokenSeparator);
             }
 
             regex.append(Pattern.quote(words[i]));
+            if ("api".equals(words[i])) {
+                regex.append("(?:s)?");
+            }
+        }
+
+        String javaEditionExclusion = "";
+        if ("java".equals(normalizedTerm)) {
+            javaEditionExclusion = "(?!" + tokenSeparator
+                    + "(?:SE|EE|Enterprise[\\s\\-]+Edition)\\b)";
         }
 
         Pattern pattern = Pattern.compile(
-                "(?iu)(?<![\\p{L}\\p{N}])"
+                "(?iu)(?<![\\p{L}\\p{N}_])"
                         + regex
-                        + "(?![\\p{L}\\p{N}])"
+                        + javaEditionExclusion
+                        + "(?![\\p{L}\\p{N}_])"
         );
 
         return pattern.matcher(text).find();

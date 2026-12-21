@@ -28,13 +28,18 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.StreamSupport;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -155,6 +160,141 @@ class SkillMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldPreferProjectUsageEvidenceOverEarlierSkillListMention() {
+
+        Skill skill = createSkill(10L, "Java");
+
+        when(cvSnapshot.getExtractedText()).thenReturn("""
+                TECHNICAL SKILLS
+                Java, Spring Boot
+
+                EDUCATION
+                Bachelor of Information Technology.
+                Coursework includes databases and software engineering.
+
+                PROJECTS
+                Employee Management Web Application
+                Developed backend services using Java and Spring Boot to implement
+                employee CRUD operations and persist data in MySQL.
+                """);
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                result.getEvidenceText().contains(
+                        "Developed backend services using Java"
+                ),
+                "Evidence should prefer the project description over the skill list."
+        );
+    }
+
+    @Test
+    void shouldPreferProjectSentenceInSingleLineCvExtraction() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(cvSnapshot.getExtractedText()).thenReturn(
+                "TECHNICAL SKILLS: Java, Spring Boot. "
+                        + "PROJECTS: Built an employee management backend using Java "
+                        + "and Spring Boot to implement authentication."
+        );
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertTrue(result.getEvidenceText().contains("Built an employee management backend"));
+        assertFalse(result.getEvidenceText().contains("TECHNICAL SKILLS"));
+    }
+
+    @Test
+    void shouldPreferFullProjectBulletForLongSpringDataJpaHibernateAndOopEvidence() {
+        Skill springDataJpa = createSkill(60L, "Spring Data JPA");
+        Skill hibernate = createSkill(61L, "Hibernate");
+        Skill oop = createSkill(62L, "Object-Oriented Programming");
+
+        when(jdSnapshot.getJdContent()).thenReturn("""
+                Required skills: Spring Data JPA, Hibernate,
+                and Object-Oriented Programming.
+                """);
+        when(cvSnapshot.getExtractedText()).thenReturn("""
+                TECHNICAL SKILLS
+                Spring Data JPA, Hibernate, Object-Oriented Programming
+
+                PROJECTS
+                Developed an employee management backend application with layered architecture, authentication, validation, transaction handling, and persistence operations; implemented repository-based data access using Spring Data JPA and Hibernate.
+                Applied object-oriented design and separated controller, service, repository, and model responsibilities.
+                """);
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(springDataJpa, hibernate, oop));
+
+        handler.execute(1L);
+
+        ArgumentCaptor<Iterable<AnalysisSkill>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+        verify(analysisSkillRepository).saveAll(captor.capture());
+
+        Map<String, AnalysisSkill> results = StreamSupport.stream(
+                        captor.getValue().spliterator(), false
+                )
+                .collect(Collectors.toMap(
+                        result -> result.getSkill().getName(),
+                        result -> result
+                ));
+
+        assertEquals(3, results.size());
+        assertTrue(results.get("Spring Data JPA").getEvidenceText()
+                .contains("Developed an employee management backend application"));
+        assertTrue(results.get("Spring Data JPA").getEvidenceText()
+                .contains("implemented repository-based data access"));
+        assertTrue(results.get("Hibernate").getEvidenceText()
+                .contains("Developed an employee management backend application"));
+        assertTrue(results.get("Hibernate").getEvidenceText()
+                .contains("implemented repository-based data access"));
+        assertTrue(results.get("Object-Oriented Programming").getEvidenceText()
+                .contains("Applied object-oriented design and separated controller"));
+    }
+
+    @Test
+    void shouldPreferProjectTechnologyStackOverTitleSummaryAndTechnicalSkills() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: Java.");
+        when(cvSnapshot.getExtractedText()).thenReturn("""
+                JUNIOR JAVA BACKEND DEVELOPER
+
+                PROFESSIONAL SUMMARY
+                Computer Science student with hands-on experience building Java web applications
+                using Spring Boot and Spring MVC.
+
+                TECHNICAL SKILLS
+                Programming: Java, SQL
+
+                PROJECTS
+                Employee Management Web Application
+                Java, Spring Boot, Spring MVC, Spring Data JPA, Hibernate, MySQL, Maven
+                """);
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertTrue(result.getEvidenceText().contains(
+                "Java, Spring Boot, Spring MVC"
+        ));
+        assertTrue(!result.getEvidenceText().contains(
+                "JUNIOR JAVA BACKEND DEVELOPER"
+        ));
+    }
+
+    @Test
     void shouldCreateMissingSkillWhenSkillDoesNotExistInCv() {
 
         Skill skill = createSkill(10L, "Java");
@@ -245,6 +385,188 @@ class SkillMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldMatchNewJavaBackendSkillsFromDictionary() {
+        List<Skill> skills = List.of(
+                createSkill(50L, "Spring MVC"),
+                createSkill(51L, "JUnit 5"),
+                createSkill(52L, "Postman"),
+                createSkill(53L, "Object-Oriented Programming"),
+                createSkill(54L, "Spring Security")
+        );
+
+        when(jdSnapshot.getJdContent()).thenReturn("""
+                Required skills: Spring MVC, JUnit 5, Postman,
+                Object-Oriented Programming, and Spring Security.
+                """);
+        when(cvSnapshot.getExtractedText()).thenReturn("""
+                Developed a backend application using Spring MVC and Spring Security.
+                Wrote unit tests with JUnit 5, tested endpoints with Postman,
+                and applied Object-Oriented Programming principles.
+                """);
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(skills);
+
+        handler.execute(1L);
+
+        ArgumentCaptor<Iterable<AnalysisSkill>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+        verify(analysisSkillRepository).saveAll(captor.capture());
+
+        List<AnalysisSkill> results = StreamSupport.stream(
+                        captor.getValue().spliterator(), false
+                )
+                .toList();
+
+        assertEquals(5, results.size());
+        assertEquals(
+                Set.of(
+                        "Spring MVC",
+                        "JUnit 5",
+                        "Postman",
+                        "Object-Oriented Programming",
+                        "Spring Security"
+                ),
+                results.stream()
+                        .map(result -> result.getSkill().getName())
+                        .collect(Collectors.toSet())
+        );
+        assertEquals(
+                5,
+                results.stream()
+                        .filter(result -> result.getMatchStatus() == SkillMatchStatus.MATCHED)
+                        .count()
+        );
+    }
+
+    @Test
+    void shouldMatchRestfulApiSynonym() {
+        Skill skill = createSkill(55L, "REST API");
+        SkillSynonym synonym = mock(SkillSynonym.class);
+        when(synonym.getSkill()).thenReturn(skill);
+        when(synonym.getSynonym()).thenReturn("RESTful API");
+
+        when(skillSynonymRepository.findAll()).thenReturn(List.of(synonym));
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: RESTful APIs.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Implemented RESTful API endpoints.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+        assertEquals("REST API", result.getSkill().getName());
+    }
+
+    @Test
+    void shouldMatchSpringWebMvcSynonym() {
+        Skill skill = createSkill(56L, "Spring MVC");
+        SkillSynonym synonym = mock(SkillSynonym.class);
+        when(synonym.getSkill()).thenReturn(skill);
+        when(synonym.getSynonym()).thenReturn("Spring Web MVC");
+
+        when(skillSynonymRepository.findAll()).thenReturn(List.of(synonym));
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: Spring Web MVC.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Built web controllers with Spring Web MVC.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+    }
+
+    @Test
+    void shouldMatchJUnitJupiterSynonym() {
+        Skill skill = createSkill(57L, "JUnit 5");
+        SkillSynonym synonym = mock(SkillSynonym.class);
+        when(synonym.getSkill()).thenReturn(skill);
+        when(synonym.getSynonym()).thenReturn("JUnit Jupiter");
+
+        when(skillSynonymRepository.findAll()).thenReturn(List.of(synonym));
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: JUnit Jupiter.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Wrote unit tests using JUnit Jupiter.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+    }
+
+    @Test
+    void shouldMatchOopSynonym() {
+        Skill skill = createSkill(58L, "Object-Oriented Programming");
+        SkillSynonym synonym = mock(SkillSynonym.class);
+        when(synonym.getSkill()).thenReturn(skill);
+        when(synonym.getSynonym()).thenReturn("OOP");
+
+        when(skillSynonymRepository.findAll()).thenReturn(List.of(synonym));
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: OOP.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Applied OOP principles when designing the application.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+    }
+
+    @Test
+    void shouldMatchPluralApiFormInJdAndCv() {
+        Skill skill = createSkill(40L, "REST API");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: REST APIs.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Developed REST APIs for the application.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+        assertEquals(SkillRequirement.REQUIRED, result.getRequirement());
+    }
+
+    @Test
+    void shouldNotMatchApiWhenEmbeddedInAnotherIdentifier() {
+        Skill skill = createSkill(41L, "API");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: APIServer development.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        handler.execute(1L);
+
+        verify(analysisSkillRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldNormalizeCompatibilityCharactersInSkillAlias() {
+        Skill skill = createSkill(42L, "Ｓｐｒｉｎｇ　Ｂｏｏｔ");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: Spring Boot.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Developed a service using Spring Boot.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+    }
+
+    @Test
     void shouldMatchSkillUsingValidSynonym() {
 
         Skill javascript = createSkill(20L, "JavaScript");
@@ -297,6 +619,212 @@ class SkillMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldNotTreatExplicitlyNotRequiredSkillAsRequired() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is not required for this role.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.UNKNOWN, result.getRequirement());
+    }
+
+    @Test
+    void shouldScopeNegatedRequirementToTheCorrectSkillClause() {
+        Skill java = createSkill(10L, "Java");
+        Skill springBoot = createSkill(11L, "Spring Boot");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is not required, but Spring Boot is required.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Built applications using Java and Spring Boot.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(java, springBoot));
+
+        handler.execute(1L);
+
+        ArgumentCaptor<Iterable<AnalysisSkill>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+        verify(analysisSkillRepository).saveAll(captor.capture());
+
+        Map<String, AnalysisSkill> results = StreamSupport.stream(
+                        captor.getValue().spliterator(), false
+                )
+                .collect(Collectors.toMap(
+                        result -> result.getSkill().getName(),
+                        result -> result
+                ));
+
+        assertEquals(SkillRequirement.UNKNOWN, results.get("Java").getRequirement());
+        assertEquals(SkillRequirement.REQUIRED, results.get("Spring Boot").getRequirement());
+    }
+
+    @Test
+    void shouldNotApplyNegationToAnotherPreferredSkillInSameSentence() {
+        Skill java = createSkill(10L, "Java");
+        Skill springBoot = createSkill(11L, "Spring Boot");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is not required, but Spring Boot preferred.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Built applications using Java and Spring Boot.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(java, springBoot));
+
+        handler.execute(1L);
+
+        ArgumentCaptor<Iterable<AnalysisSkill>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+        verify(analysisSkillRepository).saveAll(captor.capture());
+
+        Map<String, AnalysisSkill> results = StreamSupport.stream(
+                        captor.getValue().spliterator(), false
+                )
+                .collect(Collectors.toMap(
+                        result -> result.getSkill().getName(),
+                        result -> result
+                ));
+
+        assertEquals(SkillRequirement.UNKNOWN, results.get("Java").getRequirement());
+        assertEquals(SkillRequirement.PREFERRED, results.get("Spring Boot").getRequirement());
+    }
+
+    @Test
+    void shouldNotInheritRequiredHeadingWhenSkillIsExplicitlyNotRequired() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent()).thenReturn("""
+                ## Requirements
+                - Java is not required for this role.
+                """);
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.UNKNOWN, result.getRequirement());
+    }
+
+    @Test
+    void shouldClassifyNotRequiredButNiceToHaveAsPreferred() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is not required but nice to have.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.PREFERRED, result.getRequirement());
+    }
+
+    @Test
+    void shouldTreatNotNecessarilyRequiredAsUnknown() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is not necessarily required.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.UNKNOWN, result.getRequirement());
+    }
+
+    @Test
+    void shouldClassifyVietnameseNotRequiredButAdvantageAsPreferred() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java không bắt buộc nhưng là lợi thế.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.PREFERRED, result.getRequirement());
+    }
+
+    @Test
+    void shouldScopeVietnameseNegationToTheCorrectSkill() {
+        Skill java = createSkill(10L, "Java");
+        Skill springBoot = createSkill(11L, "Spring Boot");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java không bắt buộc, nhưng Spring Boot bắt buộc.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Built applications using Java and Spring Boot.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(java, springBoot));
+
+        handler.execute(1L);
+
+        ArgumentCaptor<Iterable<AnalysisSkill>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+        verify(analysisSkillRepository).saveAll(captor.capture());
+
+        Map<String, AnalysisSkill> results = StreamSupport.stream(
+                        captor.getValue().spliterator(), false
+                )
+                .collect(Collectors.toMap(
+                        result -> result.getSkill().getName(),
+                        result -> result
+                ));
+
+        assertEquals(SkillRequirement.UNKNOWN, results.get("Java").getRequirement());
+        assertEquals(SkillRequirement.REQUIRED, results.get("Spring Boot").getRequirement());
+    }
+
+    @Test
+    void shouldNotTreatNotOnlyRequiredAsNegation() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is not only required but essential.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.REQUIRED, result.getRequirement());
+    }
+
+    @Test
+    void shouldStillClassifyPositiveRequiredStatementAsRequired() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is required for this role.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.REQUIRED, result.getRequirement());
+    }
+
+    @Test
     void shouldMatchHyphenatedSkillAndInheritRequiredHeadingAcrossBlankLine() {
 
         Skill skill = createSkill(10L, "Spring Boot");
@@ -317,6 +845,22 @@ class SkillMatchingTaskHandlerTest {
         assertEquals(SkillRequirement.REQUIRED, result.getRequirement());
     }
 
+
+    @Test
+    void shouldInheritRequiredHeadingFromNumberedSection() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent()).thenReturn("""
+                1. Required Skills
+                2. Java
+                """);
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.REQUIRED, result.getRequirement());
+    }
 
     @Test
     void shouldInheritRequirementsHeadingAcrossMultipleBullets() {

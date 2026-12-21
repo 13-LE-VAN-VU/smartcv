@@ -162,15 +162,6 @@ public class DiscoveredSkill {
         this.reviewNote = validateOptionalNote(reviewNote);
     }
 
-    public void mergeInto(Skill existingSkill, String reviewNote) {
-        requirePending();
-        this.resolvedSkill = Objects.requireNonNull(
-                existingSkill, "Existing skill must not be null"
-        );
-        this.status = DiscoveredSkillStatus.MERGED;
-        this.reviewNote = validateOptionalNote(reviewNote);
-    }
-
     public void reject(String reviewNote) {
         requirePending();
         this.resolvedSkill = null;

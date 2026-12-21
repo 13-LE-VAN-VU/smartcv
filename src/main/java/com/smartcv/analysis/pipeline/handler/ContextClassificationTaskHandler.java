@@ -9,10 +9,12 @@ import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
 import com.smartcv.persistence.entity.analysis.CvSnapshot;
 import com.smartcv.persistence.entity.analysis.SkillContext;
 import com.smartcv.persistence.entity.analysis.SkillMatchStatus;
+import com.smartcv.persistence.entity.skill.SkillType;
 import com.smartcv.persistence.entity.cv.CvExtractionStatus;
 import com.smartcv.persistence.repository.analysis.AnalysisRepository;
 import com.smartcv.persistence.repository.analysis.AnalysisSkillRepository;
 import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
+import com.smartcv.skill.SkillNameNormalizer;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import java.util.Locale;
 
 /**
@@ -32,6 +35,21 @@ import java.util.Locale;
  */
 @Component
 public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
+
+    /*
+     * "Communication" is a soft skill and must not be marked USED merely
+     * because an unrelated project action appears in the same evidence.
+     * Require an explicit communication behavior.
+     */
+    private static final Pattern COMMUNICATION_USAGE_PATTERN = Pattern.compile(
+            "\\b(communicated|presented|explained|discussed|reported|documented|"
+                    + "facilitated|negotiated|interviewed|briefed|shared|informed|liaised)\\b"
+                    + "|\\b(?:wrote|authored)\\s+(?:technical\\s+)?"
+                    + "(?:documentation|reports|guides|specifications|emails|proposals|articles)\\b"
+                    + "|giao\\s+tiếp|trình\\s+bày|trao\\s+đổi|thảo\\s+luận|"
+                    + "báo\\s+cáo|viết\\s+tài\\s+liệu",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
 
     private final AnalysisRepository analysisRepository;
     private final CvSnapshotRepository cvSnapshotRepository;
@@ -130,8 +148,19 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
             eligibleById.put(skill.getSkill().getId(), skill);
         }
 
-        // Không chấp nhận phản hồi một phần: mọi kỹ năng đủ điều kiện
-        // phải có đúng một kết quả phân loại hợp lệ trước khi lưu bất kỳ thay đổi nào.
+        // Không chấp nhận ID ngoài tập ứng viên hoặc phản hồi một phần.
+        List<Long> unexpectedClassificationIds = proposedContexts.keySet().stream()
+                .filter(id -> !eligibleById.containsKey(id))
+                .sorted()
+                .toList();
+        if (!unexpectedClassificationIds.isEmpty()) {
+            throw new IllegalStateException(
+                    "Context Classification chứa Skill ID ngoài tập ứng viên: "
+                            + unexpectedClassificationIds
+            );
+        }
+
+        // Mọi kỹ năng đủ điều kiện phải có đúng một kết quả phân loại.
         List<Long> missingClassificationIds = eligibleById.keySet().stream()
                 .filter(id -> !proposedContexts.containsKey(id))
                 .sorted()
@@ -152,6 +181,18 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
             }
 
             SkillContext context = proposal.getValue();
+
+            // Backend guardrail: an unrelated action such as "developed an API"
+            // does not prove Communication was used. A direct communication
+            // behavior must be present in the exact CV evidence.
+            if (context == SkillContext.USED
+                    && isCommunicationSkill(skill)
+                    && !COMMUNICATION_USAGE_PATTERN.matcher(
+                            skill.getEvidenceText()
+                    ).find()) {
+                context = SkillContext.MENTIONED;
+            }
+
             if (skill.getContext() != context) {
                 skill.updateContext(context);
                 changedSkills.add(skill);
@@ -161,6 +202,14 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
         if (!changedSkills.isEmpty()) {
             analysisSkillRepository.saveAll(changedSkills.stream().distinct().toList());
         }
+    }
+
+    private boolean isCommunicationSkill(AnalysisSkill skill) {
+        String normalizedName =
+                SkillNameNormalizer.normalize(skill.getSkillNameSnapshot());
+        return skill.getSkillTypeSnapshot() == SkillType.SOFT
+                && normalizedName != null
+                && normalizedName.contains("communication");
     }
 
     private String buildPrompt(List<AnalysisSkill> skills) {
@@ -194,8 +243,17 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
                     - Với RELATED, relatedSkillName là kỹ năng thực tế được tìm thấy trong CV; relationReason chỉ giải thích mối liên hệ với kỹ năng JD.
                     - Khi phân loại RELATED, hãy đánh giá hành vi/mức độ sử dụng của relatedSkillName dựa trên chính evidence, không phân loại theo tên kỹ năng JD và không mặc định RELATED là USED.
                     - Nếu evidence chỉ liệt kê relatedSkillName thì chọn MENTIONED; nếu mô tả đang học/tìm hiểu thì chọn LEARNING.
+                    - Nếu evidence có cả nội dung liệt kê kỹ năng và câu mô tả hành động cụ thể,
+                      ưu tiên đánh giá câu mô tả hành động; không hạ xuống MENTIONED chỉ vì kỹ năng
+                      cũng xuất hiện trong danh sách kỹ năng.
+                    - Các động từ như developed, implemented, built, used, designed, integrated,
+                      tested hoặc triển khai/xây dựng/kiểm thử là tín hiệu tham khảo; phải xác định
+                      hành động đó có áp dụng đúng kỹ năng đang phân loại hay không.
                     - Chỉ chọn USED khi evidence thể hiện rõ ứng viên đã áp dụng relatedSkillName trong một công việc, dự án hoặc nhiệm vụ cụ thể.
                     - Việc evidence nằm trong phần Projects hoặc có nhắc đến một dự án, tự nó chưa đủ để kết luận USED.
+                    - Với Communication, chỉ chọn USED khi evidence thể hiện hành vi giao tiếp cụ thể
+                      như communicated, presented, explained, discussed, reported hoặc documented;
+                      không suy luận từ một hành động kỹ thuật không liên quan.
                     - Nếu evidence không thể hiện rõ ngữ cảnh sử dụng, chọn UNKNOWN; không cố tạo ra kết luận để tránh UNKNOWN.
                     - Không thay đổi Match Status và không tự tạo kỹ năng.
                     - Mỗi skillId chỉ được trả về tối đa một lần.
@@ -226,7 +284,9 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
             Map<Long, SkillContext> result = new HashMap<>();
             for (JsonNode item : classifications) {
                 if (item == null || !item.isObject()) {
-                    continue;
+                    throw new IllegalStateException(
+                            "Context Classification chứa phần tử không hợp lệ"
+                    );
                 }
 
                 JsonNode idNode = item.get("skillId");
@@ -236,20 +296,31 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
                         || contextNode == null || !contextNode.isTextual()
                         || reasonNode == null || !reasonNode.isTextual()
                         || reasonNode.asText().isBlank()) {
-                    continue;
+                    throw new IllegalStateException(
+                            "Context Classification chứa trường dữ liệu không hợp lệ"
+                    );
                 }
 
                 long id = idNode.asLong();
                 if (id <= 0) {
-                    continue;
+                    throw new IllegalStateException("Skill ID trong Context Classification không hợp lệ");
                 }
 
+                SkillContext context;
                 try {
-                    SkillContext context = SkillContext.valueOf(
+                    context = SkillContext.valueOf(
                             contextNode.asText().trim().toUpperCase(Locale.ROOT));
-                    result.putIfAbsent(id, context);
-                } catch (IllegalArgumentException ignored) {
-                    // Giá trị Enum không hợp lệ bị loại; giữ Context hiện tại.
+                } catch (IllegalArgumentException exception) {
+                    throw new IllegalStateException(
+                            "Context Classification chứa giá trị context không hợp lệ",
+                            exception
+                    );
+                }
+
+                if (result.putIfAbsent(id, context) != null) {
+                    throw new IllegalStateException(
+                            "Context Classification trả về Skill ID trùng lặp: " + id
+                    );
                 }
             }
             return result;

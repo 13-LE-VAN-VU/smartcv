@@ -42,7 +42,7 @@ public class AnalysisEventListener {
         );
 
         AnalysisDispatchResult result =
-                asyncDispatcher.dispatch(analysisId);
+                dispatchWithRetry(analysisId);
 
         switch (result) {
 
@@ -80,5 +80,29 @@ public class AnalysisEventListener {
                     analysisId
             );
         }
+    }
+
+    /**
+     * Executor quá tải chỉ là tình trạng tạm thời. Chờ sức chứa rồi thử lại
+     * thay vì để Analysis PENDING cho đến lần khởi động ứng dụng tiếp theo.
+     */
+    private AnalysisDispatchResult dispatchWithRetry(long analysisId) {
+        AnalysisDispatchResult result =
+                asyncDispatcher.dispatch(analysisId);
+
+        while (result == AnalysisDispatchResult.EXECUTOR_REJECTED) {
+            log.warn(
+                    "[ANALYSIS-EVENT] Executor is full. Waiting for capacity. analysisId={}",
+                    analysisId
+            );
+
+            if (!asyncDispatcher.waitForExecutorCapacity()) {
+                return AnalysisDispatchResult.EXECUTOR_REJECTED;
+            }
+
+            result = asyncDispatcher.dispatch(analysisId);
+        }
+
+        return result;
     }
 }

@@ -21,6 +21,7 @@ import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
 import com.smartcv.persistence.repository.analysis.JdSnapshotRepository;
 import com.smartcv.persistence.repository.skill.SkillRepository;
 import com.smartcv.persistence.repository.skill.SkillSynonymRepository;
+import com.smartcv.skill.SkillNameNormalizer;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +31,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -47,7 +47,62 @@ import java.util.regex.Pattern;
 @Component
 public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
 
-    private static final int EVIDENCE_CONTEXT_LENGTH = 80;
+    private static final int MAX_EVIDENCE_LINE_LENGTH = 1200;
+
+    private static final Pattern USAGE_ACTION_PATTERN = Pattern.compile(
+            "\\b(developed|implemented|built|created|designed|used|applied|integrated|"
+                    + "tested|deployed|maintained|configured|wrote|debugged|programmed|"
+                    + "automated|optimized|managed|documented)\\b"
+                    + "|đã\\s+(sử\\s+dụng|xây\\s+dựng|phát\\s+triển|triển\\s+khai|"
+                    + "thiết\\s+kế|tích\\s+hợp|kiểm\\s+thử|viết|vận\\s+dụng)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Pattern PRACTICAL_CONTEXT_PATTERN = Pattern.compile(
+            "\\b(project|application|system|api|module|feature|service|website|task)\\b"
+                    + "|dự\\s+án|ứng\\s+dụng|hệ\\s+thống|chức\\s+năng",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Pattern SKILL_LIST_CONTEXT_PATTERN = Pattern.compile(
+            "\\b(technical\\s+skills|core\\s+skills|skills|competencies|"
+                    + "technologies|tools|programming\\s+languages)\\b"
+                    + "|kỹ\\s+năng|công\\s+nghệ",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Set<String> PROJECT_EXPERIENCE_HEADINGS = Set.of(
+            "project", "projects", "academic projects", "personal projects",
+            "selected projects", "project experience", "portfolio",
+            "experience", "work experience", "professional experience",
+            "internship", "internships"
+    );
+
+    private static final Set<String> SKILL_SECTION_HEADINGS = Set.of(
+            "skills", "technical skills", "core skills", "key skills",
+            "competencies", "core competencies", "technical competencies",
+            "skills and expertise", "skills & expertise", "technologies",
+            "tools and technologies", "tools & technologies",
+            "programming skills", "technical proficiencies"
+    );
+
+    private static final Set<String> CV_SECTION_HEADINGS = Set.of(
+            "professional summary", "summary", "profile", "professional profile",
+            "technical skills", "skills", "core skills", "key skills",
+            "competencies", "core competencies", "technical competencies",
+            "skills and expertise", "skills & expertise", "technologies",
+            "tools and technologies", "tools & technologies",
+            "programming skills", "technical proficiencies",
+            "projects", "project", "academic projects", "personal projects",
+            "selected projects", "project experience", "portfolio",
+            "education", "soft skills", "languages", "work experience",
+            "professional experience", "experience", "internship", "internships"
+    );
+
+    // Docker là công nghệ container cụ thể; Git/Maven hoặc framework backend
+    // không đủ chứng minh ứng viên có kiến thức Docker. Trong phạm vi đồ án,
+    // chỉ nhận Docker khi SKILL_MATCHING tìm thấy tên/alias trực tiếp trong CV.
+    private static final Set<String> DIRECT_EVIDENCE_ONLY_SKILLS = Set.of("docker");
 
     private static final Set<String> EXCLUDED_SYNONYMS = Set.of(
             "java enterprise edition",
@@ -116,6 +171,9 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
                 )
                 .stream()
                 .filter(skill -> skill.getSkillTypeSnapshot() == SkillType.HARD)
+                .filter(skill -> !DIRECT_EVIDENCE_ONLY_SKILLS.contains(
+                        normalize(skill.getSkillNameSnapshot())
+                ))
                 .sorted(Comparator
                         .comparing(
                                 AnalysisSkill::getSkillNameSnapshot,
@@ -169,7 +227,12 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
 
         List<CvSkillInput> cvInputs = cvSkillEvidence.values().stream()
                 .filter(evidence -> !missingSkillIds.contains(evidence.skill().getId()))
-                .sorted(Comparator.comparing(evidence -> evidence.skill().getName()))
+                .sorted(Comparator
+                        .comparing(
+                                (CvSkillEvidence evidence) -> evidence.skill().getName(),
+                                String.CASE_INSENSITIVE_ORDER
+                        )
+                        .thenComparing(evidence -> evidence.skill().getId()))
                 .map(evidence -> new CvSkillInput(
                         evidence.skill().getId(),
                         evidence.skill().getName(),
@@ -204,45 +267,52 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             }
         }
 
+        // Backend chỉ chấp nhận ID thuộc hai danh sách đầu vào và CV evidence đã xác minh.
+        // Nếu AI trả nhiều candidate cho cùng một kỹ năng JD, bỏ qua nhóm đó thay vì
+        // tự chọn một candidate theo ID hoặc thứ tự phản hồi không đáng tin cậy.
+        Map<Long, List<SemanticMatch>> proposalsByMissingSkill = proposedMatches.stream()
+                .filter(proposal -> missingBySkillId.containsKey(proposal.missingSkillId()))
+                .filter(proposal -> evidenceBySkillId.containsKey(proposal.relatedSkillId()))
+                .filter(proposal -> !Objects.equals(
+                        proposal.missingSkillId(), proposal.relatedSkillId()))
+                .filter(proposal -> proposal.relationReason() != null
+                        && !proposal.relationReason().isBlank())
+                .collect(java.util.stream.Collectors.groupingBy(
+                        SemanticMatch::missingSkillId,
+                        LinkedHashMap::new,
+                        java.util.stream.Collectors.toList()
+                ));
+
+        List<SemanticMatch> validatedProposals = proposalsByMissingSkill.values().stream()
+                .filter(proposals -> proposals.size() == 1)
+                .map(proposals -> proposals.get(0))
+                .sorted(Comparator.comparing(SemanticMatch::missingSkillId))
+                .toList();
+
+        // Một kỹ năng CV có thể hỗ trợ nhiều kỹ năng JD.
+        // Mỗi kỹ năng JD chỉ nhận tối đa một quan hệ để tránh cộng điểm trùng.
         Set<Long> updatedMissingSkillIds = new HashSet<>();
-        Set<Long> usedRelatedSkillIds = new HashSet<>();
         List<AnalysisSkill> updatedSkills = new ArrayList<>();
 
-        for (SemanticMatch proposal : proposedMatches) {
+        for (SemanticMatch proposal : validatedProposals) {
             AnalysisSkill missingSkill = missingBySkillId.get(proposal.missingSkillId());
             CvSkillEvidence relatedEvidence = evidenceBySkillId.get(proposal.relatedSkillId());
-
-            // ID ngoài danh sách Backend cho phép hoặc kỹ năng không còn hợp lệ:
-            // từ chối đề xuất, giữ nguyên trạng thái MISSING.
             if (missingSkill == null || relatedEvidence == null) {
                 continue;
             }
-
-            if (proposal.missingSkillId().equals(proposal.relatedSkillId())) {
+            if (updatedMissingSkillIds.contains(proposal.missingSkillId())) {
                 continue;
             }
 
-            if (updatedMissingSkillIds.contains(proposal.missingSkillId())
-                    || usedRelatedSkillIds.contains(proposal.relatedSkillId())) {
-                continue;
-            }
-
-            String reason = proposal.relationReason().trim();
-            if (reason.length() < 10) {
-                continue;
-            }
-
-            // Evidence được trích xuất từ CV bởi Java, tuyệt đối không lấy từ AI.
             missingSkill.updateSemanticMatchResult(
                     relatedEvidence.skill().getName(),
-                    reason,
+                    proposal.relationReason().strip(),
                     relatedEvidence.evidenceText(),
                     "CV"
             );
 
             updatedSkills.add(missingSkill);
             updatedMissingSkillIds.add(proposal.missingSkillId());
-            usedRelatedSkillIds.add(proposal.relatedSkillId());
         }
 
         if (!updatedSkills.isEmpty()) {
@@ -310,7 +380,11 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
                 .map(String::trim)
                 .filter(value -> !value.isBlank())
                 .distinct()
-                .sorted(Comparator.comparingInt(String::length).reversed())
+                .sorted(Comparator
+                        .comparingInt(String::length)
+                        .reversed()
+                        .thenComparing(this::normalize)
+                        .thenComparing(Comparator.naturalOrder()))
                 .toList());
 
         return aliases;
@@ -327,24 +401,148 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             List<String> aliases = aliasesBySkillId.getOrDefault(
                     skill.getId(), List.of(skill.getName()));
 
+            CvSkillEvidence bestEvidence = null;
+            int bestEvidenceScore = Integer.MIN_VALUE;
+            Set<String> visitedOccurrences = new HashSet<>();
+
+            // Scan every occurrence of every alias. The first occurrence may
+            // be only a skills-list mention while a later project bullet
+            // contains stronger evidence of practical use.
             for (String alias : aliases) {
                 Matcher matcher = buildSkillPattern(alias).matcher(cvText);
-                if (!matcher.find()) {
-                    continue;
+
+                while (matcher.find()) {
+                    int start = matcher.start();
+                    int end = matcher.end();
+                    String occurrenceKey = start + ":" + end;
+                    if (!visitedOccurrences.add(occurrenceKey)) {
+                        continue;
+                    }
+
+                    String evidenceText = extractEvidenceContext(cvText, start, end);
+                    int evidenceScore = scoreEvidenceContext(
+                            cvText,
+                            start,
+                            evidenceText
+                    );
+
+                    if (bestEvidence == null
+                            || evidenceScore > bestEvidenceScore
+                            || (evidenceScore == bestEvidenceScore
+                            && start < bestEvidence.start())) {
+                        bestEvidence = new CvSkillEvidence(
+                                skill,
+                                evidenceText,
+                                start
+                        );
+                        bestEvidenceScore = evidenceScore;
+                    }
                 }
+            }
 
-                int start = matcher.start();
-                int end = matcher.end();
-                int evidenceStart = Math.max(0, start - EVIDENCE_CONTEXT_LENGTH);
-                int evidenceEnd = Math.min(cvText.length(), end + EVIDENCE_CONTEXT_LENGTH);
-                String evidenceText = cvText.substring(evidenceStart, evidenceEnd).strip();
-
-                result.put(skill.getId(), new CvSkillEvidence(skill, evidenceText));
-                break;
+            if (bestEvidence != null) {
+                result.put(skill.getId(), bestEvidence);
             }
         }
 
         return result;
+    }
+
+    /**
+     * Dùng toàn bộ dòng chứa kỹ năng làm evidence để không cắt mất động từ
+     * hành động nằm xa tên kỹ năng. Với dòng bất thường quá dài, thu hẹp
+     * về câu chứa kỹ năng để tránh gửi toàn bộ CV vào prompt.
+     */
+    private String extractEvidenceContext(String text, int start, int end) {
+        int lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+        int lineEnd = text.indexOf('\n', end);
+        if (lineEnd < 0) {
+            lineEnd = text.length();
+        }
+
+        String line = text.substring(lineStart, lineEnd).strip();
+        boolean singleLineDocument = text.indexOf('\n') < 0;
+        if (line.length() <= MAX_EVIDENCE_LINE_LENGTH && !singleLineDocument) {
+            return line;
+        }
+
+        int sentenceStart = lineStart;
+        for (int i = start - 1; i >= lineStart; i--) {
+            char c = text.charAt(i);
+            if (c == '.' || c == '!' || c == '?' || c == ';') {
+                sentenceStart = i + 1;
+                break;
+            }
+        }
+
+        int sentenceEnd = lineEnd;
+        for (int i = end; i < lineEnd; i++) {
+            char c = text.charAt(i);
+            if (c == '.' || c == '!' || c == '?' || c == ';') {
+                sentenceEnd = i + 1;
+                break;
+            }
+        }
+
+        return text.substring(sentenceStart, sentenceEnd).strip();
+    }
+
+    private int scoreEvidenceContext(
+            String cvText,
+            int occurrenceStart,
+            String evidenceText
+    ) {
+        int score = 0;
+        if (USAGE_ACTION_PATTERN.matcher(evidenceText).find()) {
+            score += 4;
+        }
+        if (PRACTICAL_CONTEXT_PATTERN.matcher(evidenceText).find()) {
+            score += 1;
+        }
+        if (SKILL_LIST_CONTEXT_PATTERN.matcher(evidenceText).find()) {
+            score -= 2;
+        }
+        score += scoreSectionContext(cvText, occurrenceStart);
+        return score;
+    }
+
+    private int scoreSectionContext(String text, int position) {
+        int currentLineStart = text.lastIndexOf(
+                '\n',
+                Math.max(0, position - 1)
+        ) + 1;
+        int cursor = currentLineStart - 1;
+
+        for (int scannedLines = 0; cursor >= 0 && scannedLines < 50; scannedLines++) {
+            int previousLineStart = text.lastIndexOf('\n', cursor - 1) + 1;
+            String line = text.substring(previousLineStart, cursor).strip();
+            cursor = previousLineStart - 1;
+
+            if (line.isBlank()) {
+                continue;
+            }
+
+            String heading = line
+                    .replaceFirst("^#{1,6}\\s*", "")
+                    .replaceFirst("^\\d+(?:\\.\\d+)*[.)]?\\s*", "")
+                    .replaceFirst("^[-*+•▪◦]\\s*", "")
+                    .replaceFirst(":$", "");
+            heading = SkillNameNormalizer.normalize(heading);
+            if (heading == null) {
+                continue;
+            }
+
+            if (PROJECT_EXPERIENCE_HEADINGS.contains(heading)) {
+                return 3;
+            }
+            if (SKILL_SECTION_HEADINGS.contains(heading)) {
+                return -2;
+            }
+            if (CV_SECTION_HEADINGS.contains(heading)) {
+                return 0;
+            }
+        }
+        return 0;
     }
 
     private String extractSkillContext(String text, List<String> aliases) {
@@ -368,33 +566,41 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             String cvJson = objectMapper.writeValueAsString(cvSkills);
 
             return """
-                    Bạn là bộ phân tích quan hệ giữa kỹ năng trong tuyển dụng.
-                    Chỉ sử dụng dữ liệu được cung cấp. Không suy diễn kỹ năng không có trong danh sách.
+                    Bạn là chuyên gia đánh giá mức độ liên quan về mặt chuyên môn giữa kỹ năng tuyển dụng.
+                    Hãy đánh giá ngữ nghĩa dựa trên nội dung và bằng chứng, không dựa trên việc hai kỹ năng
+                    cùng thuộc lĩnh vực CNTT.
 
                     NHIỆM VỤ:
-                    Với mỗi kỹ năng JD đang thiếu, xác định tối đa một kỹ năng trong CV
-                    có quan hệ chuyên môn đủ gần để được xem là kỹ năng liên quan.
-                    Chỉ đề xuất khi có căn cứ rõ ràng; nếu không chắc chắn, bỏ qua.
+                    Với từng kỹ năng JD đang thiếu, tìm tối đa MỘT kỹ năng tốt nhất trong cvSkills
+                    có thể chứng minh ứng viên đã có năng lực nền tảng hoặc thành phần chuyên môn
+                    liên hệ trực tiếp và thực sự hỗ trợ kỹ năng JD. Không coi đó là kỹ năng tương đương.
+                    Chỉ trả kết quả khi có căn cứ chuyên môn rõ ràng.
+                    Nếu không có candidate đủ phù hợp, không tạo kết quả cho kỹ năng JD đó.
 
-                    QUY TẮC:
-                    - missingSkillId phải lấy từ danh sách missingSkills.
-                    - relatedSkillId phải lấy từ danh sách cvSkills.
-                    - cvSkills là các kỹ năng đã được Backend xác minh xuất hiện trực tiếp trong CV.
-                    - Không tạo ID, tên kỹ năng, bằng chứng hoặc thông tin mới.
-                    - Không đề xuất kỹ năng chỉ vì chúng cùng thuộc lĩnh vực CNTT.
-                    - relationReason giải thích ngắn gọn mối quan hệ chuyên môn cụ thể.
-                    - Không trả về kỹ năng trùng chính nó.
-                    - Không đề xuất nhiều relatedSkillId cho cùng một missingSkillId.
-                    - Nếu không có quan hệ phù hợp, trả matches là mảng rỗng.
+                    NGUYÊN TẮC:
+                    - missingSkillId chỉ được lấy từ missingSkills.
+                    - relatedSkillId chỉ được lấy từ cvSkills.
+                    - cvSkills đã được Backend xác minh là kỹ năng HARD, ACTIVE và có bằng chứng
+                      xuất hiện trực tiếp trong CV. Không tự tạo thêm kỹ năng hoặc bằng chứng.
+                    - Đọc jdContext và cvEvidence để đánh giá ngữ cảnh, không chỉ so khớp tên.
+                    - Chỉ coi là liên quan khi candidate có quan hệ chuyên môn cụ thể, có thể giải thích
+                      được vì sao năng lực đó hỗ trợ hoặc là nền tảng đáng kể cho yêu cầu JD.
+                    - Không coi hai kỹ năng là liên quan chỉ vì cùng ngôn ngữ, framework, công cụ,
+                      lĩnh vực rộng hoặc cùng hệ sinh thái.
+                    - Không coi kỹ năng gần tên, cùng nhóm hoặc thường đi chung là tương đương.
+                    - Không đề xuất kỹ năng trùng chính nó.
+                    - Mỗi missingSkillId chỉ được xuất hiện tối đa một lần trong matches.
+                    - relationReason phải giải thích cụ thể mối liên hệ dựa trên dữ liệu được cung cấp.
+                    - Không có kết quả phù hợp thì trả matches là mảng rỗng.
 
-                    ĐỊNH DẠNG ĐẦU RA:
-                    Chỉ trả về JSON hợp lệ, không Markdown, không giải thích bên ngoài JSON:
+                    ĐỊNH DẠNG:
+                    Chỉ trả JSON hợp lệ, không Markdown và không văn bản ngoài JSON:
                     {
                       "matches": [
                         {
                           "missingSkillId": 10,
                           "relatedSkillId": 15,
-                          "relationReason": "Lý do cụ thể"
+                          "relationReason": "Giải thích cụ thể dựa trên ngữ cảnh và bằng chứng."
                         }
                       ]
                     }
@@ -455,19 +661,30 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
     }
 
     private Pattern buildSkillPattern(String alias) {
-        String[] tokens = alias.trim().split("\\s+");
+        String normalizedAlias = SkillNameNormalizer.normalize(alias);
+        if (normalizedAlias == null) {
+            return Pattern.compile("(?!)");
+        }
+
+        String[] tokens = normalizedAlias.split("\\s+");
+        String tokenSeparator = "[\\s\\-\\u2010-\\u2015_/]+";
         StringBuilder expression = new StringBuilder();
 
         for (int i = 0; i < tokens.length; i++) {
             if (i > 0) {
-                expression.append("\\s+");
+                expression.append(tokenSeparator);
             }
             expression.append(Pattern.quote(tokens[i]));
+            // Match API and APIs without pluralizing arbitrary skill names.
+            if ("api".equals(tokens[i])) {
+                expression.append("(?:s)?");
+            }
         }
 
         String javaEditionExclusion = "";
-        if (normalize(alias).equals("java")) {
-            javaEditionExclusion = "(?!\\s+(?:SE|EE|Enterprise\\s+Edition)\\b)";
+        if ("java".equals(normalizedAlias)) {
+            javaEditionExclusion = "(?!" + tokenSeparator
+                    + "(?:SE|EE|Enterprise[\\s\\-]+Edition)\\b)";
         }
 
         return Pattern.compile(
@@ -478,7 +695,7 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
     }
 
     private String normalize(String value) {
-        return value.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        return SkillNameNormalizer.normalize(value);
     }
 
     private record MissingSkillInput(
@@ -494,7 +711,7 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             String cvEvidence
     ) {}
 
-    private record CvSkillEvidence(Skill skill, String evidenceText) {}
+    private record CvSkillEvidence(Skill skill, String evidenceText, int start) {}
 
     private record SemanticMatch(
             Long missingSkillId,

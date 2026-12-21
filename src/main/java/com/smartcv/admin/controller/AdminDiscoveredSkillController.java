@@ -64,13 +64,4 @@ public class AdminDiscoveredSkillController {
         return service.reject(admin.getUserId(), id, request.reviewNote());
     }
 
-    @PostMapping("/{id}/merge")
-    public DiscoveredSkillResponse merge(
-            @AuthenticationPrincipal CustomUserDetails admin,
-            @PathVariable Long id,
-            @Valid @RequestBody MergeDiscoveredSkillRequest request
-    ) {
-        return service.merge(admin.getUserId(), id,
-                request.targetSkillId(), request.reviewNote());
-    }
 }
