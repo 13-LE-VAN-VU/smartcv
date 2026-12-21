@@ -61,6 +61,14 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
     );
 
     /*
+     * Tách các mệnh đề tương phản để phủ định của một kỹ năng không ảnh hưởng
+     * đến kỹ năng khác trong cùng câu JD, ví dụ "Java không bắt buộc, nhưng
+     * Spring Boot bắt buộc".
+     */
+    private static final Pattern REQUIREMENT_CLAUSE_BOUNDARY_PATTERN =
+            Pattern.compile("\\b(but|however|whereas)\\b", Pattern.CASE_INSENSITIVE);
+
+    /*
      * Các cách diễn đạt phủ định yêu cầu bắt buộc.
      * Phải kiểm tra trước REQUIRED_PATTERN và kế thừa heading,
      * nếu không "Java is not required" sẽ bị hiểu nhầm là REQUIRED.
@@ -673,6 +681,28 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
         String currentContext = text.substring(
                 contextStart,
                 contextEnd
+        );
+
+        // Chỉ xét mệnh đề chứa kỹ năng hiện tại. Tránh để "Java is not
+        // required, but Spring Boot is required" làm cả hai kỹ năng UNKNOWN.
+        int skillOffset = start - contextStart;
+        Matcher clauseMatcher =
+                REQUIREMENT_CLAUSE_BOUNDARY_PATTERN.matcher(currentContext);
+        int relevantClauseStart = 0;
+        int relevantClauseEnd = currentContext.length();
+
+        while (clauseMatcher.find()) {
+            if (clauseMatcher.start() < skillOffset) {
+                relevantClauseStart = clauseMatcher.end();
+            } else {
+                relevantClauseEnd = clauseMatcher.start();
+                break;
+            }
+        }
+
+        currentContext = currentContext.substring(
+                relevantClauseStart,
+                relevantClauseEnd
         );
 
         /*
