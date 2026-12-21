@@ -136,19 +136,17 @@ class SemanticMatchingTaskHandlerTest {
 
     @Test
     void shouldNotInferDockerFromGitMavenOrBackendFrameworks() {
-        stubScenario("Used Git, GitHub and Maven to build backend services with Spring Boot.");
+        when(analysisRepository.findById(1L)).thenReturn(Optional.of(analysis));
+        when(cvSnapshotRepository.findByAnalysis_Id(1L)).thenReturn(Optional.of(cvSnapshot));
+        when(jdSnapshotRepository.findByAnalysis_Id(1L)).thenReturn(Optional.of(jdSnapshot));
+        when(cvSnapshot.getExtractionStatus()).thenReturn(CvExtractionStatus.COMPLETED);
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Used Git, GitHub and Maven to build backend services with Spring Boot.");
+        when(jdSnapshot.getJdContent()).thenReturn("Preferred qualifications: Docker.");
 
         AnalysisSkill missingDocker = mock(AnalysisSkill.class);
-        Skill docker = mock(Skill.class);
-        when(docker.getId()).thenReturn(11L);
-        when(docker.getName()).thenReturn("Docker");
-        when(docker.getType()).thenReturn(SkillType.HARD);
-        when(missingDocker.getSkill()).thenReturn(docker);
         when(missingDocker.getSkillNameSnapshot()).thenReturn("Docker");
         when(missingDocker.getSkillTypeSnapshot()).thenReturn(SkillType.HARD);
-        when(missingDocker.getRequirement()).thenReturn(SkillRequirement.PREFERRED);
-
-        when(jdSnapshot.getJdContent()).thenReturn("Preferred qualifications: Docker.");
         when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
                 1L, SkillMatchStatus.MISSING))
                 .thenReturn(List.of(missingDocker));
@@ -166,14 +164,8 @@ class SemanticMatchingTaskHandlerTest {
         stubScenario("Used Java and Spring Boot to build backend services.");
 
         AnalysisSkill missingDocker = mock(AnalysisSkill.class);
-        Skill docker = mock(Skill.class);
-        when(docker.getId()).thenReturn(11L);
-        when(docker.getName()).thenReturn("Docker");
-        when(docker.getType()).thenReturn(SkillType.HARD);
-        when(missingDocker.getSkill()).thenReturn(docker);
         when(missingDocker.getSkillNameSnapshot()).thenReturn("Docker");
         when(missingDocker.getSkillTypeSnapshot()).thenReturn(SkillType.HARD);
-        when(missingDocker.getRequirement()).thenReturn(SkillRequirement.PREFERRED);
 
         when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
                 1L, SkillMatchStatus.MISSING))
