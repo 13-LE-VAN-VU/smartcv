@@ -647,6 +647,38 @@ class SkillMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldTreatNotNecessarilyRequiredAsUnknown() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is not necessarily required.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.UNKNOWN, result.getRequirement());
+    }
+
+    @Test
+    void shouldNotTreatNotOnlyRequiredAsNegation() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is not only required but essential.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.REQUIRED, result.getRequirement());
+    }
+
+    @Test
     void shouldStillClassifyPositiveRequiredStatementAsRequired() {
         Skill skill = createSkill(10L, "Java");
 
