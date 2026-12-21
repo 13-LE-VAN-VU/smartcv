@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Xem cấu hình trọng số Match Score đang áp dụng.">
+    <title>Trọng số Match Score | SmartCV AI Admin</title>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <a class="admin-brand" href="/admin-dashboard.html"><span class="brand-mark"></span><span>SmartCV <small>Quản trị</small></span></a>
+        <div class="admin-nav-label">Khu vực quản trị</div>
+        <nav class="admin-nav" aria-label="Điều hướng quản trị">
+            <a href="/admin-dashboard.html"><span class="nav-index">01</span><span>Tổng quan</span></a>
+            <a href="/admin-users.html"><span class="nav-index">02</span><span>Quản lý người dùng</span></a>
+            <a href="/admin-skills.html"><span class="nav-index">03</span><span>Từ điển kỹ năng</span></a>
+            <a href="/admin-skill-relationships.html"><span class="nav-index">04</span><span>Quan hệ kỹ năng</span></a>
+            <a href="/admin-discovered-skills.html"><span class="nav-index">05</span><span>Đề xuất kỹ năng AI</span></a>
+            <a href="/admin-score-config.html" class="active" aria-current="page"><span class="nav-index">06</span><span>Trọng số Match Score</span></a>
+        </nav>
+        <a class="admin-user-link" href="/dashboard.html"><span>↗</span><span>Về trang người dùng</span></a>
+        <div class="admin-sidebar-bottom">SMARTCV AI / ADMIN CONSOLE</div>
+    </aside>
+    <main class="admin-main">
+        <header class="admin-topbar">
+            <div><span class="eyebrow">QUẢN TRỊ / MATCH SCORE</span><h1>Trọng số Match Score</h1></div>
+            <div class="admin-user">
+                <div class="admin-avatar" id="adminAvatar">A</div>
+                <div class="admin-user-meta"><strong>Quản trị viên</strong><span id="adminUsername">Đang xác thực...</span></div>
+                <button class="btn btn-light" id="adminLogout" type="button">Đăng xuất</button>
+            </div>
+        </header>
+        <section class="state-card" id="adminLoading"><div class="spinner"></div><h2>Đang xác minh quyền truy cập</h2><p>Đang kiểm tra HTTP Session và vai trò tài khoản.</p></section>
+        <section class="state-card forbidden-card" id="adminForbidden" hidden><div class="forbidden-mark">!</div><h2>Bạn không có quyền truy cập</h2><p>Tài khoản hiện tại không có vai trò ADMIN.</p><a class="btn btn-primary" href="/dashboard.html">Về trang người dùng</a></section>
+        <section class="state-card" id="adminGateError" hidden><h2>Không thể mở khu vực quản trị</h2><p id="adminGateMessage">Đã xảy ra lỗi.</p><button class="btn btn-primary" id="adminGateRetry" type="button">Thử lại</button></section>
+        <div id="adminPageContent" hidden>
+            <section class="panel">
+                <div class="panel-heading"><div><span class="eyebrow">ACTIVE CONFIGURATION</span><h2>Cấu hình đang được áp dụng</h2><p>Chỉ xem cấu hình. Chức năng chỉnh sửa và kích hoạt trọng số chưa được cung cấp cho Admin.</p></div></div>
+                <div id="scoreConfigError" class="alert" hidden></div>
+                <div class="admin-grid metric-grid">
+                    <article class="metric-card"><div class="metric-label">Hard Skills</div><div class="metric-value" id="hardSkillWeight">—</div></article>
+                    <article class="metric-card"><div class="metric-label">Related Skills</div><div class="metric-value" id="relatedSkillWeight">—</div></article>
+                    <article class="metric-card"><div class="metric-label">Soft Skills</div><div class="metric-value" id="softSkillWeight">—</div></article>
+                    <article class="metric-card"><div class="metric-label">ATS cơ bản</div><div class="metric-value" id="atsWeight">—</div></article>
+                </div>
+                <div class="inline-note" style="margin-top:18px">
+                    <p>Phiên bản: <strong id="scoreVersion">—</strong> · Trạng thái: <strong id="scoreStatus">—</strong></p>
+                    <p>Ngày tạo: <span id="scoreCreatedAt">—</span> · Ngày kích hoạt: <span id="scoreActivatedAt">—</span></p>
+                    <p>Tổng trọng số: <strong id="scoreTotal">—</strong></p>
+                </div>
+            </section>
+            <footer class="admin-footer">SMARTCV AI · ADMIN CONSOLE · VERSION 1.0</footer>
+        </div>
+    </main>
+</div>
+<dialog class="modal" id="logoutModal">
+    <div class="modal-header"><h2>Đăng xuất</h2><button class="btn btn-light btn-small" id="cancelLogout" type="button">Đóng</button></div>
+    <div class="modal-body"><p>Bạn có chắc chắn muốn kết thúc phiên làm việc hiện tại?</p><p class="alert" id="logoutError" hidden></p></div>
+    <div class="modal-footer"><button class="btn btn-light" id="stayLoggedIn" type="button">Ở lại</button><button class="btn btn-accent" id="confirmLogout" type="button">Đăng xuất</button></div>
+</dialog>
+<script src="/js/csrf.js"></script><script src="/js/auth-common.js"></script><script src="/js/auth-state.js"></script><script src="/js/admin-common.js"></script><script src="/js/admin-score-config.js"></script>
+</body>
+</html>
