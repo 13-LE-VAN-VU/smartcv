@@ -165,6 +165,34 @@ class SemanticMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldPreferProjectSentenceWhenCvExtractionHasNoLineBreaks() {
+        stubScenario(
+                "Technical Skills: Spring Boot. "
+                        + "Projects: Built and deployed a REST API using Spring Boot."
+        );
+        when(aiProvider.generateText(any())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(0);
+            assertTrue(prompt.contains(
+                    "Projects: Built and deployed a REST API using Spring Boot."
+            ));
+            return proposal(
+                    10,
+                    20,
+                    "Spring Boot is a Java application framework used in the project."
+            );
+        });
+
+        handler.execute(1L);
+
+        verify(missingAnalysisSkill).updateSemanticMatchResult(
+                eq("Spring Boot"),
+                contains("Java application framework"),
+                contains("Built and deployed"),
+                eq("CV")
+        );
+    }
+
+    @Test
     void shouldRecognizeHyphenatedSkillAliasInSemanticEvidence() {
         stubScenario("Built REST APIs using Spring-Boot for backend services.");
         when(aiProvider.generateText(any())).thenReturn(proposal(
