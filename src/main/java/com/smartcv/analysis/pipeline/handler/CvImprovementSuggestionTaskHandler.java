@@ -210,6 +210,12 @@ public class CvImprovementSuggestionTaskHandler implements AnalysisTaskHandler {
                 continue;
             }
 
+            // Không yêu cầu thêm lại kỹ năng đã được xác nhận là MATCHED.
+            // Vẫn cho phép đề xuất làm rõ bằng chứng sử dụng kỹ năng.
+            if (isRedundantMatchedSkillSuggestion(proposal, skillsById)) {
+                continue;
+            }
+
             String sourceText = proposal.evidenceSource() == EvidenceSource.CV
                     ? cvText
                     : jdText;
@@ -300,6 +306,18 @@ public class CvImprovementSuggestionTaskHandler implements AnalysisTaskHandler {
                     Đưa ra tối đa 10 đề xuất cụ thể giúp CV rõ ràng, phù hợp JD và dễ đọc bởi ATS.
                     Chỉ đề xuất điều ứng viên có thể thực hiện trung thực; không khuyên thêm kỹ năng
                     hoặc kinh nghiệm nếu dữ liệu không chứng minh ứng viên thực sự có.
+
+                    NGUYÊN TẮC TRÁNH GỢI Ý THỪA:
+                    - Đọc toàn bộ CV trước khi đề xuất; không yêu cầu thêm hoặc liệt kê lại kỹ năng
+                      đã xuất hiện rõ trong CV.
+                    - Với kỹ năng đã MATCHED, không đề xuất thêm kỹ năng đó lần nữa.
+                      Chỉ đề xuất làm rõ vai trò, nhiệm vụ hoặc bằng chứng sử dụng nếu CV còn mơ hồ.
+                    - Nếu CV chủ yếu gồm học vấn và dự án học tập, không yêu cầu tạo mục
+                      Professional Experience hoặc trình bày dự án như kinh nghiệm làm việc.
+                    - Không yêu cầu thêm chứng chỉ, công nghệ hoặc thành tích khi CV/JD không
+                      cung cấp căn cứ; không khuyên sao chép nguyên văn JD vào CV.
+                    - Không lặp lại một vấn đề dưới nhiều cách diễn đạt. Nếu CV đã đáp ứng,
+                      không cần tạo đề xuất chỉ để đủ số lượng.
 
                     LOẠI ĐỀ XUẤT ĐƯỢC PHÉP:
                     - CV_CONTENT: cải thiện cách diễn đạt hoặc cấu trúc nội dung CV.
@@ -426,6 +444,58 @@ public class CvImprovementSuggestionTaskHandler implements AnalysisTaskHandler {
     private String textualValue(JsonNode object, String field) {
         JsonNode value = object.get(field);
         return value != null && value.isTextual() ? value.asText() : null;
+    }
+
+    /**
+     * Loại đề xuất yêu cầu thêm/liệt kê lại kỹ năng đã được Matching xác nhận.
+     * Đề xuất làm rõ bằng chứng sử dụng kỹ năng vẫn được giữ lại.
+     */
+    private boolean isRedundantMatchedSkillSuggestion(
+            AiSuggestion proposal,
+            Map<Long, AnalysisSkill> skillsById
+    ) {
+        if (proposal.suggestionType() != SuggestionType.CV_CONTENT
+                || proposal.analysisSkillId() == null) {
+            return false;
+        }
+
+        AnalysisSkill skill = skillsById.get(proposal.analysisSkillId());
+
+        if (skill == null || skill.getMatchStatus() != SkillMatchStatus.MATCHED) {
+            return false;
+        }
+
+        String skillName = skill.getSkillNameSnapshot();
+
+        if (skillName == null || skillName.isBlank()
+                || findExactEvidence(proposal.content(), skillName) == null) {
+            return false;
+        }
+
+        String content = proposal.content().toLowerCase(Locale.ROOT);
+
+        boolean asksToAddAgain = content.contains("thêm")
+                || content.contains("bổ sung")
+                || content.contains("liệt kê")
+                || content.contains("đưa vào")
+                || Pattern.compile("\\\\b(add|include|list|mention)\\\\b")
+                        .matcher(content)
+                        .find();
+
+        boolean improvesEvidence = content.contains("nêu rõ")
+                || content.contains("làm rõ")
+                || content.contains("mô tả")
+                || content.contains("minh chứng")
+                || content.contains("vai trò")
+                || content.contains("nhiệm vụ")
+                || content.contains("dự án")
+                || content.contains("describe")
+                || content.contains("clarify")
+                || content.contains("highlight")
+                || content.contains("evidence")
+                || content.contains("project");
+
+        return asksToAddAgain && !improvesEvidence;
     }
 
     /**
