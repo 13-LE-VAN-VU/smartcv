@@ -9,6 +9,7 @@ import com.smartcv.persistence.entity.analysis.CvSnapshot;
 import com.smartcv.persistence.entity.analysis.SkillContext;
 import com.smartcv.persistence.entity.analysis.SkillMatchStatus;
 import com.smartcv.persistence.entity.skill.Skill;
+import com.smartcv.persistence.entity.skill.SkillType;
 import com.smartcv.persistence.entity.cv.CvExtractionStatus;
 import com.smartcv.persistence.repository.analysis.AnalysisRepository;
 import com.smartcv.persistence.repository.analysis.AnalysisSkillRepository;
