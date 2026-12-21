@@ -9,6 +9,7 @@ import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
 import com.smartcv.persistence.entity.analysis.CvSnapshot;
 import com.smartcv.persistence.entity.analysis.SkillContext;
 import com.smartcv.persistence.entity.analysis.SkillMatchStatus;
+import com.smartcv.persistence.entity.skill.SkillType;
 import com.smartcv.persistence.entity.cv.CvExtractionStatus;
 import com.smartcv.persistence.repository.analysis.AnalysisRepository;
 import com.smartcv.persistence.repository.analysis.AnalysisSkillRepository;
@@ -206,7 +207,9 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
     private boolean isCommunicationSkill(AnalysisSkill skill) {
         String normalizedName =
                 SkillNameNormalizer.normalize(skill.getSkillNameSnapshot());
-        return normalizedName != null && normalizedName.contains("communication");
+        return skill.getSkillTypeSnapshot() == SkillType.SOFT
+                && normalizedName != null
+                && normalizedName.contains("communication");
     }
 
     private String buildPrompt(List<AnalysisSkill> skills) {
