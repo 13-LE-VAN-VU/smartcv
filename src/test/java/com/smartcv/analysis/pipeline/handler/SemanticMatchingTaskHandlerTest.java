@@ -166,8 +166,7 @@ class SemanticMatchingTaskHandlerTest {
                 eq("Spring Boot"), contains("Java framework"), contains("Spring Boot"), eq("CV"));
         verify(missingDocker).updateSemanticMatchResult(
                 eq("Spring Boot"), contains("packaged and deployed"), contains("Spring Boot"), eq("CV"));
-        verify(analysisSkillRepository).saveAll(argThat(saved ->
-                saved.size() == 2 && saved.contains(missingAnalysisSkill) && saved.contains(missingDocker)));
+        verify(analysisSkillRepository).saveAll(List.of(missingDocker, missingAnalysisSkill));
     }
 
     @Test
