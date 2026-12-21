@@ -407,6 +407,55 @@ class AtsEvaluationServiceTest {
     }
 
     @Test
+    void ats02_shouldRecognizeCommonHeadingAliases() {
+        String content = """
+                Nguyen Van A
+                ## TECHNICAL SKILLS
+                Academic Projects:
+                Professional Experience
+                """;
+
+        prepareSnapshot(
+                content,
+                1,
+                400,
+                CandidateProfile.EARLY_CAREER
+        );
+
+        service.evaluate(ANALYSIS_ID);
+
+        assertEquals(
+                AtsResultStatus.PASS,
+                getSavedStatus("ATS-02")
+        );
+    }
+
+    @Test
+    void ats02_shouldCountAliasesAsOneSectionCategory() {
+        String content = """
+                Nguyen Van A
+                Skills
+                Technical Skills
+                Projects
+                Academic Projects
+                """;
+
+        prepareSnapshot(
+                content,
+                1,
+                400,
+                CandidateProfile.EARLY_CAREER
+        );
+
+        service.evaluate(ANALYSIS_ID);
+
+        assertEquals(
+                AtsResultStatus.WARN,
+                getSavedStatus("ATS-02")
+        );
+    }
+
+    @Test
     void ats02_shouldFailWhenNoSectionExists() {
 
         String content = """
