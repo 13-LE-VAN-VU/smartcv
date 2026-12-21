@@ -227,6 +227,42 @@ class AnalysisOrchestratorTest {
         verify(finalizationService).finalizeAnalysis(ANALYSIS_ID);
     }
 
+    @Test
+    void shouldRunContextClassificationWhenSemanticMatchingFails() {
+        when(taskResultService.getStatus(
+                ANALYSIS_ID,
+                AnalysisTaskType.SEMANTIC_MATCHING
+        )).thenReturn(AnalysisTaskStatus.FAILED);
+
+        when(taskResultService.getStatus(
+                ANALYSIS_ID,
+                AnalysisTaskType.CONTEXT_CLASSIFICATION
+        )).thenReturn(
+                AnalysisTaskStatus.PENDING,
+                AnalysisTaskStatus.COMPLETED
+        );
+
+        when(taskExecutionService.execute(
+                ANALYSIS_ID,
+                AnalysisTaskType.CONTEXT_CLASSIFICATION
+        )).thenReturn(AnalysisTaskExecutionResult.completed(
+                ANALYSIS_ID,
+                AnalysisTaskType.CONTEXT_CLASSIFICATION,
+                "Direct skill contexts classified"
+        ));
+
+        when(finalizationService.finalizeAnalysis(ANALYSIS_ID))
+                .thenReturn(AnalysisStatus.PARTIAL);
+
+        assertDoesNotThrow(() -> orchestrator.execute(ANALYSIS_ID));
+
+        verify(taskExecutionService).execute(
+                ANALYSIS_ID,
+                AnalysisTaskType.CONTEXT_CLASSIFICATION
+        );
+        verify(finalizationService).finalizeAnalysis(ANALYSIS_ID);
+    }
+
     /**
      * Task đầu tiên đang RUNNING:
      * Pipeline phải dừng.
