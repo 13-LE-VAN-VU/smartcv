@@ -206,12 +206,8 @@ class SkillMatchingTaskHandlerTest {
                 Spring Data JPA, Hibernate, Object-Oriented Programming
 
                 PROJECTS
-                Developed an employee management backend application with layered
-                architecture, authentication, validation, transaction handling,
-                and persistence operations; implemented repository-based data
-                access using Spring Data JPA and Hibernate.
-                Applied Object-Oriented Programming principles by separating
-                controller, service, repository, and model responsibilities.
+                Developed an employee management backend application with layered architecture, authentication, validation, transaction handling, and persistence operations; implemented repository-based data access using Spring Data JPA and Hibernate.
+                Applied Object-Oriented Programming principles by separating controller, service, repository, and model responsibilities.
                 """);
         when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
                 .thenReturn(List.of(springDataJpa, hibernate, oop));
