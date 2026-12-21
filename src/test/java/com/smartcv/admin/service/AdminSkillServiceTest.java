@@ -153,6 +153,21 @@ class AdminSkillServiceTest {
     }
 
     @Test
+    void createSynonymShouldNormalizeUnicodeCompatibilityCharacters() {
+        Skill owner = skill(SKILL_ID, "Java", SkillStatus.ACTIVE);
+        when(skillRepository.findById(SKILL_ID)).thenReturn(Optional.of(owner));
+        when(skillRepository.findAll()).thenReturn(List.of(owner));
+        when(synonymRepository.findAll()).thenReturn(List.of());
+        when(synonymRepository.saveAndFlush(any(SkillSynonym.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        SkillSynonym result = service.createSynonym(ADMIN_ID, SKILL_ID, "ＡＰＩ");
+
+        assertEquals("ＡＰＩ", result.getSynonym());
+        assertEquals("api", result.getNormalizedValue());
+    }
+
+    @Test
     void updateSynonymShouldAllowKeepingItsOwnNormalizedValue() {
         Skill owner = skill(SKILL_ID, "Java", SkillStatus.ACTIVE);
         SkillSynonym existing = new SkillSynonym(owner, "Java Platform");
