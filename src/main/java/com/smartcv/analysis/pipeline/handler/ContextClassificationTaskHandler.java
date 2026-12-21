@@ -42,10 +42,11 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
      */
     private static final Pattern COMMUNICATION_USAGE_PATTERN = Pattern.compile(
             "\\b(communicated|presented|explained|discussed|reported|documented|"
-                    + "wrote|authored|facilitated|negotiated|interviewed|briefed|"
-                    + "shared|informed|liaised|coordinated)\\b"
+                    + "facilitated|negotiated|interviewed|briefed|shared|informed|liaised)\\b"
+                    + "|\\b(?:wrote|authored)\\s+(?:technical\\s+)?"
+                    + "(?:documentation|reports|guides|specifications|emails|proposals|articles)\\b"
                     + "|giao\\s+tiếp|trình\\s+bày|trao\\s+đổi|thảo\\s+luận|"
-                    + "báo\\s+cáo|viết\\s+tài\\s+liệu|phối\\s+hợp",
+                    + "báo\\s+cáo|viết\\s+tài\\s+liệu",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
