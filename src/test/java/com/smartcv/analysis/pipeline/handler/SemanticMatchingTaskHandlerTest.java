@@ -81,6 +81,29 @@ class SemanticMatchingTaskHandlerTest {
         when(skillSynonymRepository.findAll()).thenReturn(List.of());
     }
 
+    /**
+     * Thiết lập dữ liệu tối thiểu cho trường hợp CV không có kỹ năng
+     * nào trong danh mục được nhận diện. Không stub các entity kỹ năng
+     * hoặc requirement vì handler trả về trước khi cần sử dụng chúng.
+     */
+    private void stubScenarioWithoutCvEvidence() {
+        when(analysisRepository.findById(1L)).thenReturn(Optional.of(analysis));
+        when(cvSnapshotRepository.findByAnalysis_Id(1L)).thenReturn(Optional.of(cvSnapshot));
+        when(jdSnapshotRepository.findByAnalysis_Id(1L)).thenReturn(Optional.of(jdSnapshot));
+        when(cvSnapshot.getExtractionStatus()).thenReturn(CvExtractionStatus.COMPLETED);
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Worked on documentation and project coordination.");
+        when(jdSnapshot.getJdContent()).thenReturn("Required skill: Java.");
+
+        when(missingAnalysisSkill.getSkillTypeSnapshot()).thenReturn(SkillType.HARD);
+        when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
+                1L, SkillMatchStatus.MISSING))
+                .thenReturn(List.of(missingAnalysisSkill));
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of());
+        when(skillSynonymRepository.findAll()).thenReturn(List.of());
+    }
+
     private String proposal(long missingId, long relatedId, String reason) {
         return """
                 {"matches":[{"missingSkillId":%d,"relatedSkillId":%d,"relationReason":"%s"}]}
@@ -126,7 +149,7 @@ class SemanticMatchingTaskHandlerTest {
 
     @Test
     void shouldNotCallAiWhenNoCatalogSkillHasCvEvidence() {
-        stubScenario("Worked on documentation and project coordination.");
+        stubScenarioWithoutCvEvidence();
 
         handler.execute(1L);
 
