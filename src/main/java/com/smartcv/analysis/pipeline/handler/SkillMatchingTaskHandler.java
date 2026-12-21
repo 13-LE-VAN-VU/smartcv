@@ -749,8 +749,8 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
             int start,
             int end
     ) {
-        int lineStart = text.lastIndexOf('\\n', Math.max(0, start - 1)) + 1;
-        int lineEnd = text.indexOf('\\n', end);
+        int lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+        int lineEnd = text.indexOf('\n', end);
 
         if (lineEnd < 0) {
             lineEnd = text.length();
