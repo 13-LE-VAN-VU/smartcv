@@ -76,7 +76,7 @@ class SemanticMatchingTaskHandlerTest {
 
         when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
                 1L, SkillMatchStatus.MISSING)).thenReturn(List.of(missingAnalysisSkill));
-        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+        lenient().when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
                 .thenReturn(List.of(missingSkill, relatedSkill));
         when(skillSynonymRepository.findAll()).thenReturn(List.of());
     }
@@ -160,7 +160,7 @@ class SemanticMatchingTaskHandlerTest {
 
     @Test
     void shouldRejectSelfMatchingProposal() {
-        stubScenario("Used Java extensively in backend projects.");
+        stubScenario("Used Java and Spring Boot extensively in backend projects.");
         when(aiProvider.generateText(any())).thenReturn(proposal(
                 10, 10, "A skill must not be related to itself."
         ));
