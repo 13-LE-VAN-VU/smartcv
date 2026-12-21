@@ -597,6 +597,72 @@ class SkillMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldNotTreatExplicitlyNotRequiredSkillAsRequired() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is not required for this role.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.UNKNOWN, result.getRequirement());
+    }
+
+    @Test
+    void shouldNotInheritRequiredHeadingWhenSkillIsExplicitlyNotRequired() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent()).thenReturn("""
+                ## Requirements
+                - Java is not required for this role.
+                """);
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.UNKNOWN, result.getRequirement());
+    }
+
+    @Test
+    void shouldClassifyNotRequiredButNiceToHaveAsPreferred() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is not required but nice to have.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.PREFERRED, result.getRequirement());
+    }
+
+    @Test
+    void shouldStillClassifyPositiveRequiredStatementAsRequired() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java is required for this role.");
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.REQUIRED, result.getRequirement());
+    }
+
+    @Test
     void shouldMatchHyphenatedSkillAndInheritRequiredHeadingAcrossBlankLine() {
 
         Skill skill = createSkill(10L, "Spring Boot");
