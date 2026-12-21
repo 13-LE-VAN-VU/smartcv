@@ -444,8 +444,8 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
      * về câu chứa kỹ năng để tránh gửi toàn bộ CV vào prompt.
      */
     private String extractEvidenceContext(String text, int start, int end) {
-        int lineStart = text.lastIndexOf('\\n', Math.max(0, start - 1)) + 1;
-        int lineEnd = text.indexOf('\\n', end);
+        int lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+        int lineEnd = text.indexOf('\n', end);
         if (lineEnd < 0) {
             lineEnd = text.length();
         }
@@ -497,13 +497,13 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
 
     private int scoreSectionContext(String text, int position) {
         int currentLineStart = text.lastIndexOf(
-                '\\n',
+                '\n',
                 Math.max(0, position - 1)
         ) + 1;
         int cursor = currentLineStart - 1;
 
         for (int scannedLines = 0; cursor >= 0 && scannedLines < 50; scannedLines++) {
-            int previousLineStart = text.lastIndexOf('\\n', cursor - 1) + 1;
+            int previousLineStart = text.lastIndexOf('\n', cursor - 1) + 1;
             String line = text.substring(previousLineStart, cursor).strip();
             cursor = previousLineStart - 1;
 
@@ -512,8 +512,8 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             }
 
             String heading = line
-                    .replaceFirst("^#{1,6}\\\\s*", "")
-                    .replaceFirst("^[-*+•]\\\\s*", "")
+                    .replaceFirst("^#{1,6}\\s*", "")
+                    .replaceFirst("^[-*+•]\\s*", "")
                     .replaceFirst(":$", "");
             heading = SkillNameNormalizer.normalize(heading);
             if (heading == null) {
