@@ -4,6 +4,8 @@ import com.smartcv.analysis.dto.AnalysisDetailResponse;
 import com.smartcv.persistence.entity.analysis.Analysis;
 import com.smartcv.persistence.entity.analysis.AnalysisSkill;
 import com.smartcv.persistence.entity.analysis.AnalysisTask;
+import com.smartcv.persistence.entity.analysis.AnalysisTaskStatus;
+import com.smartcv.persistence.entity.analysis.AnalysisTaskType;
 import com.smartcv.persistence.entity.analysis.SkillContext;
 import com.smartcv.persistence.entity.analysis.SkillMatchStatus;
 import com.smartcv.persistence.entity.analysis.CvSnapshot;
@@ -87,13 +89,32 @@ public class AnalysisDetailService {
                 analysisSkillRepository
                         .findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(analysisId);
 
-        List<String> scoringWarnings = analysisSkills.stream()
-                .filter(skill -> skill.getMatchStatus() == SkillMatchStatus.MATCHED
-                        || skill.getMatchStatus() == SkillMatchStatus.RELATED)
-                .filter(skill -> skill.getContext() == SkillContext.UNKNOWN)
-                .map(AnalysisSkill::getSkillNameSnapshot)
-                .distinct()
-                .toList();
+        List<AnalysisTask> tasks =
+                analysisTaskRepository
+                        .findAllByAnalysis_IdOrderByIdAsc(analysisId);
+
+        AnalysisTaskStatus contextTaskStatus = tasks.stream()
+                .filter(task -> task.getTaskType()
+                        == AnalysisTaskType.CONTEXT_CLASSIFICATION)
+                .map(AnalysisTask::getStatus)
+                .findFirst()
+                .orElse(null);
+
+        boolean contextClassificationFinished =
+                contextTaskStatus == AnalysisTaskStatus.COMPLETED
+                        || contextTaskStatus == AnalysisTaskStatus.FAILED
+                        || contextTaskStatus == AnalysisTaskStatus.SKIPPED
+                        || contextTaskStatus == AnalysisTaskStatus.NOT_APPLICABLE;
+
+        List<String> scoringWarnings = contextClassificationFinished
+                ? analysisSkills.stream()
+                        .filter(skill -> skill.getMatchStatus() == SkillMatchStatus.MATCHED
+                                || skill.getMatchStatus() == SkillMatchStatus.RELATED)
+                        .filter(skill -> skill.getContext() == SkillContext.UNKNOWN)
+                        .map(AnalysisSkill::getSkillNameSnapshot)
+                        .distinct()
+                        .toList()
+                : List.of();
 
         List<String> warnings = scoringWarnings.isEmpty()
                 ? List.of()
@@ -148,10 +169,8 @@ public class AnalysisDetailService {
                         .map(this::toAtsCriterion)
                         .toList();
 
-        List<AnalysisDetailResponse.TaskSummary> tasks =
-                analysisTaskRepository
-                        .findAllByAnalysis_IdOrderByIdAsc(analysisId)
-                        .stream()
+        List<AnalysisDetailResponse.TaskSummary> taskSummaries =
+                tasks.stream()
                         .map(this::toTaskSummary)
                         .toList();
 
@@ -173,7 +192,7 @@ public class AnalysisDetailService {
                 job,
                 skills,
                 atsResults,
-                tasks,
+                taskSummaries,
                 suggestions
         );
     }
