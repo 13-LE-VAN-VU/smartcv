@@ -190,6 +190,58 @@ class SkillMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldPreferFullProjectBulletForLongSpringDataJpaHibernateAndOopEvidence() {
+        Skill springDataJpa = createSkill(60L, "Spring Data JPA");
+        Skill hibernate = createSkill(61L, "Hibernate");
+        Skill oop = createSkill(62L, "Object-Oriented Programming");
+
+        when(jdSnapshot.getJdContent()).thenReturn("""
+                Required skills: Spring Data JPA, Hibernate,
+                and Object-Oriented Programming.
+                """);
+        when(cvSnapshot.getExtractedText()).thenReturn("""
+                TECHNICAL SKILLS
+                Spring Data JPA, Hibernate, Object-Oriented Programming
+
+                PROJECTS
+                Developed an employee management backend application with layered
+                architecture, authentication, validation, transaction handling,
+                and persistence operations; implemented repository-based data
+                access using Spring Data JPA and Hibernate.
+                Applied Object-Oriented Programming principles by separating
+                controller, service, repository, and model responsibilities.
+                """);
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(springDataJpa, hibernate, oop));
+
+        handler.execute(1L);
+
+        ArgumentCaptor<Iterable<AnalysisSkill>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+        verify(analysisSkillRepository).saveAll(captor.capture());
+
+        Map<String, AnalysisSkill> results = StreamSupport.stream(
+                        captor.getValue().spliterator(), false
+                )
+                .collect(java.util.stream.Collectors.toMap(
+                        result -> result.getSkill().getName(),
+                        result -> result
+                ));
+
+        assertEquals(3, results.size());
+        assertTrue(results.get("Spring Data JPA").getEvidenceText()
+                .contains("Developed an employee management backend application"));
+        assertTrue(results.get("Spring Data JPA").getEvidenceText()
+                .contains("implemented repository-based data access"));
+        assertTrue(results.get("Hibernate").getEvidenceText()
+                .contains("Developed an employee management backend application"));
+        assertTrue(results.get("Hibernate").getEvidenceText()
+                .contains("implemented repository-based data access"));
+        assertTrue(results.get("Object-Oriented Programming").getEvidenceText()
+                .contains("Applied Object-Oriented Programming principles"));
+    }
+
+    @Test
     void shouldCreateMissingSkillWhenSkillDoesNotExistInCv() {
 
         Skill skill = createSkill(10L, "Java");
