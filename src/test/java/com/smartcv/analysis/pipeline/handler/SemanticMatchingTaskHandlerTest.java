@@ -112,7 +112,7 @@ class SemanticMatchingTaskHandlerTest {
 
     @Test
     void shouldIgnoreCandidateIdOutsideVerifiedCvSkillList() {
-        stubScenario("Built REST APIs and worked with SQL.");
+        stubScenario("Built REST APIs using Spring Boot and worked with SQL.");
         when(aiProvider.generateText(any())).thenReturn(proposal(
                 10, 999, "This candidate does not exist in the supplied CV skill list."
         ));
