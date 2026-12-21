@@ -2,6 +2,7 @@ package com.smartcv.analysis.pipeline;
 
 import com.smartcv.analysis.service.AnalysisFinalizationService;
 import com.smartcv.analysis.service.AnalysisTaskExecutionService;
+import com.smartcv.analysis.service.AnalysisTaskExecutionResult;
 import com.smartcv.analysis.service.AnalysisTaskResultService;
 import com.smartcv.persistence.entity.analysis.AnalysisStatus;
 import com.smartcv.persistence.entity.analysis.AnalysisTaskStatus;
