@@ -2,6 +2,7 @@ package com.smartcv.admin.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcv.skill.SkillNameNormalizer;
 import com.smartcv.persistence.entity.account.User;
 import com.smartcv.persistence.entity.audit.AdminLog;
 import com.smartcv.persistence.entity.audit.AdminLogResult;
@@ -21,10 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.text.Normalizer;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -337,9 +336,6 @@ public class AdminSkillService {
     }
 
     private static String normalize(String value) {
-        return Normalizer.normalize(value, Normalizer.Form.NFKC)
-                .trim()
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("\\s+", " ");
+        return SkillNameNormalizer.normalize(value);
     }
 }
