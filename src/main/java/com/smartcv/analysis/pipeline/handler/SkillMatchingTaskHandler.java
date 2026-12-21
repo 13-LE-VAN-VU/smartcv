@@ -829,7 +829,7 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
         // PDFBox đôi khi trích xuất toàn bộ CV thành một dòng.
         // Khi đó phải tách theo câu để không dùng cùng một đoạn cho cả
         // lần xuất hiện trong Skills và lần xuất hiện trong Projects.
-        if (lineContext.length() > 1200 || text.indexOf('\\n') < 0) {
+        if (lineContext.length() > 1200 || text.indexOf('\n') < 0) {
             int sentenceStart = lineStart;
             for (int i = start - 1; i >= lineStart; i--) {
                 char c = text.charAt(i);
