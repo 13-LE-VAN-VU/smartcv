@@ -205,6 +205,12 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
                     - Với RELATED, relatedSkillName là kỹ năng thực tế được tìm thấy trong CV; relationReason chỉ giải thích mối liên hệ với kỹ năng JD.
                     - Khi phân loại RELATED, hãy đánh giá hành vi/mức độ sử dụng của relatedSkillName dựa trên chính evidence, không phân loại theo tên kỹ năng JD và không mặc định RELATED là USED.
                     - Nếu evidence chỉ liệt kê relatedSkillName thì chọn MENTIONED; nếu mô tả đang học/tìm hiểu thì chọn LEARNING.
+                    - Nếu evidence có cả nội dung liệt kê kỹ năng và câu mô tả hành động cụ thể,
+                      ưu tiên đánh giá câu mô tả hành động; không hạ xuống MENTIONED chỉ vì kỹ năng
+                      cũng xuất hiện trong danh sách kỹ năng.
+                    - Các động từ như developed, implemented, built, used, designed, integrated,
+                      tested hoặc triển khai/xây dựng/kiểm thử là tín hiệu tham khảo; phải xác định
+                      hành động đó có áp dụng đúng kỹ năng đang phân loại hay không.
                     - Chỉ chọn USED khi evidence thể hiện rõ ứng viên đã áp dụng relatedSkillName trong một công việc, dự án hoặc nhiệm vụ cụ thể.
                     - Việc evidence nằm trong phần Projects hoặc có nhắc đến một dự án, tự nó chưa đủ để kết luận USED.
                     - Nếu evidence không thể hiện rõ ngữ cảnh sử dụng, chọn UNKNOWN; không cố tạo ra kết luận để tránh UNKNOWN.
