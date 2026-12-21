@@ -279,6 +279,53 @@ class SkillMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldMatchPluralApiFormInJdAndCv() {
+        Skill skill = createSkill(40L, "REST API");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: REST APIs.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Developed REST APIs for the application.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+        assertEquals(SkillRequirement.REQUIRED, result.getRequirement());
+    }
+
+    @Test
+    void shouldNotMatchApiWhenEmbeddedInAnotherIdentifier() {
+        Skill skill = createSkill(41L, "API");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: APIServer development.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        handler.execute(1L);
+
+        verify(analysisSkillRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void shouldNormalizeCompatibilityCharactersInSkillAlias() {
+        Skill skill = createSkill(42L, "Ｓｐｒｉｎｇ　Ｂｏｏｔ");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: Spring Boot.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Developed a service using Spring Boot.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+    }
+
+    @Test
     void shouldMatchSkillUsingValidSynonym() {
 
         Skill javascript = createSkill(20L, "JavaScript");
