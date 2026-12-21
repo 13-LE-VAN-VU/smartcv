@@ -243,7 +243,7 @@ class SkillMatchingTaskHandlerTest {
         Map<String, AnalysisSkill> results = StreamSupport.stream(
                         captor.getValue().spliterator(), false
                 )
-                .collect(java.util.stream.Collectors.toMap(
+                .collect(Collectors.toMap(
                         result -> result.getSkill().getName(),
                         result -> result
                 ));
@@ -428,7 +428,7 @@ class SkillMatchingTaskHandlerTest {
                 ),
                 results.stream()
                         .map(result -> result.getSkill().getName())
-                        .collect(java.util.stream.Collectors.toSet())
+                        .collect(Collectors.toSet())
         );
         assertEquals(
                 5,
@@ -656,7 +656,7 @@ class SkillMatchingTaskHandlerTest {
         Map<String, AnalysisSkill> results = StreamSupport.stream(
                         captor.getValue().spliterator(), false
                 )
-                .collect(java.util.stream.Collectors.toMap(
+                .collect(Collectors.toMap(
                         result -> result.getSkill().getName(),
                         result -> result
                 ));
@@ -687,7 +687,7 @@ class SkillMatchingTaskHandlerTest {
         Map<String, AnalysisSkill> results = StreamSupport.stream(
                         captor.getValue().spliterator(), false
                 )
-                .collect(java.util.stream.Collectors.toMap(
+                .collect(Collectors.toMap(
                         result -> result.getSkill().getName(),
                         result -> result
                 ));
@@ -783,7 +783,7 @@ class SkillMatchingTaskHandlerTest {
         Map<String, AnalysisSkill> results = StreamSupport.stream(
                         captor.getValue().spliterator(), false
                 )
-                .collect(java.util.stream.Collectors.toMap(
+                .collect(Collectors.toMap(
                         result -> result.getSkill().getName(),
                         result -> result
                 ));
