@@ -71,7 +71,10 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
     private static final Pattern EXPLICIT_REQUIREMENT_PREDICATE_PATTERN =
             Pattern.compile(
                     "\\b(?:is|are|was|were|must|should|will|would)\\b"
-                            + ".{0,120}\\b(required|mandatory|essential|necessary|preferred|desirable)\\b",
+                            + ".{0,120}\\b(required|mandatory|essential|necessary|preferred|desirable)\\b"
+                            + "|\\b[\\p{L}][\\p{L}\\p{N}+#./-]*"
+                            + "(?:\\s+[\\p{L}][\\p{L}\\p{N}+#./-]*){0,3}"
+                            + "\\s+(?:required|mandatory|essential|necessary|preferred|desirable)\\b",
                     Pattern.CASE_INSENSITIVE
             );
 
