@@ -29,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.StreamSupport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -276,6 +277,141 @@ class SkillMatchingTaskHandlerTest {
 
         verify(analysisSkillRepository, never())
                 .saveAll(any());
+    }
+
+    @Test
+    void shouldMatchNewJavaBackendSkillsFromDictionary() {
+        List<Skill> skills = List.of(
+                createSkill(50L, "Spring MVC"),
+                createSkill(51L, "JUnit 5"),
+                createSkill(52L, "Postman"),
+                createSkill(53L, "Object-Oriented Programming"),
+                createSkill(54L, "Spring Security")
+        );
+
+        when(jdSnapshot.getJdContent()).thenReturn("""
+                Required skills: Spring MVC, JUnit 5, Postman,
+                Object-Oriented Programming, and Spring Security.
+                """);
+        when(cvSnapshot.getExtractedText()).thenReturn("""
+                Developed a backend application using Spring MVC and Spring Security.
+                Wrote unit tests with JUnit 5, tested endpoints with Postman,
+                and applied Object-Oriented Programming principles.
+                """);
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(skills);
+
+        handler.execute(1L);
+
+        ArgumentCaptor<Iterable<AnalysisSkill>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+        verify(analysisSkillRepository).saveAll(captor.capture());
+
+        List<AnalysisSkill> results = StreamSupport.stream(
+                        captor.getValue().spliterator(), false
+                )
+                .toList();
+
+        assertEquals(5, results.size());
+        assertEquals(
+                Set.of(
+                        "Spring MVC",
+                        "JUnit 5",
+                        "Postman",
+                        "Object-Oriented Programming",
+                        "Spring Security"
+                ),
+                results.stream()
+                        .map(result -> result.getSkill().getName())
+                        .collect(java.util.stream.Collectors.toSet())
+        );
+        assertEquals(
+                5,
+                results.stream()
+                        .filter(result -> result.getMatchStatus() == SkillMatchStatus.MATCHED)
+                        .count()
+        );
+    }
+
+    @Test
+    void shouldMatchRestfulApiSynonym() {
+        Skill skill = createSkill(55L, "REST API");
+        SkillSynonym synonym = mock(SkillSynonym.class);
+        when(synonym.getSkill()).thenReturn(skill);
+        when(synonym.getSynonym()).thenReturn("RESTful API");
+
+        when(skillSynonymRepository.findAll()).thenReturn(List.of(synonym));
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: RESTful APIs.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Implemented RESTful API endpoints.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+        assertEquals("REST API", result.getSkill().getName());
+    }
+
+    @Test
+    void shouldMatchSpringWebMvcSynonym() {
+        Skill skill = createSkill(56L, "Spring MVC");
+        SkillSynonym synonym = mock(SkillSynonym.class);
+        when(synonym.getSkill()).thenReturn(skill);
+        when(synonym.getSynonym()).thenReturn("Spring Web MVC");
+
+        when(skillSynonymRepository.findAll()).thenReturn(List.of(synonym));
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: Spring Web MVC.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Built web controllers with Spring Web MVC.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+    }
+
+    @Test
+    void shouldMatchJUnitJupiterSynonym() {
+        Skill skill = createSkill(57L, "JUnit 5");
+        SkillSynonym synonym = mock(SkillSynonym.class);
+        when(synonym.getSkill()).thenReturn(skill);
+        when(synonym.getSynonym()).thenReturn("JUnit Jupiter");
+
+        when(skillSynonymRepository.findAll()).thenReturn(List.of(synonym));
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: JUnit Jupiter.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Wrote unit tests using JUnit Jupiter.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+    }
+
+    @Test
+    void shouldMatchOopSynonym() {
+        Skill skill = createSkill(58L, "Object-Oriented Programming");
+        SkillSynonym synonym = mock(SkillSynonym.class);
+        when(synonym.getSkill()).thenReturn(skill);
+        when(synonym.getSynonym()).thenReturn("OOP");
+
+        when(skillSynonymRepository.findAll()).thenReturn(List.of(synonym));
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: OOP.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Applied OOP principles when designing the application.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
     }
 
     @Test
