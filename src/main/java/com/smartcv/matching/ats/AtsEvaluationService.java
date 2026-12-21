@@ -445,9 +445,9 @@ public class AtsEvaluationService {
         }
 
         String normalized = normalize(line)
-                .replaceFirst("^#{1,6}\\\\s*", "")
-                .replaceFirst("^\\\\d+(?:\\\\.\\\\d+)*[.)]?\\\\s*", "")
-                .replaceFirst("^[-*+•▪◦]\\\\s*", "")
+                .replaceFirst("^#{1,6}\\s*", "")
+                .replaceFirst("^\\d+(?:\\.\\d+)*[.)]?\\s*", "")
+                .replaceFirst("^[-*+•▪◦]\\s*", "")
                 .replaceAll("[:：]+$", "")
                 .trim();
 
