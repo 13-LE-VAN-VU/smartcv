@@ -21,6 +21,7 @@ import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
 import com.smartcv.persistence.repository.analysis.JdSnapshotRepository;
 import com.smartcv.persistence.repository.skill.SkillRepository;
 import com.smartcv.persistence.repository.skill.SkillSynonymRepository;
+import com.smartcv.skill.SkillNameNormalizer;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,7 +48,46 @@ import java.util.regex.Pattern;
 @Component
 public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
 
-    private static final int EVIDENCE_CONTEXT_LENGTH = 80;
+    private static final int MAX_EVIDENCE_LINE_LENGTH = 1200;
+
+    private static final Pattern USAGE_ACTION_PATTERN = Pattern.compile(
+            "\\b(developed|implemented|built|created|designed|used|applied|integrated|"
+                    + "tested|deployed|maintained|configured|wrote|debugged|programmed|"
+                    + "automated|optimized|managed|documented)\\b"
+                    + "|đã\\s+(sử\\s+dụng|xây\\s+dựng|phát\\s+triển|triển\\s+khai|"
+                    + "thiết\\s+kế|tích\\s+hợp|kiểm\\s+thử|viết|vận\\s+dụng)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Pattern PRACTICAL_CONTEXT_PATTERN = Pattern.compile(
+            "\\b(project|application|system|api|module|feature|service|website|task)\\b"
+                    + "|dự\\s+án|ứng\\s+dụng|hệ\\s+thống|chức\\s+năng",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Pattern SKILL_LIST_CONTEXT_PATTERN = Pattern.compile(
+            "\\b(technical\\s+skills|core\\s+skills|skills|competencies|"
+                    + "technologies|tools|programming\\s+languages)\\b"
+                    + "|kỹ\\s+năng|công\\s+nghệ",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
+
+    private static final Set<String> PROJECT_EXPERIENCE_HEADINGS = Set.of(
+            "project", "projects", "experience", "work experience",
+            "professional experience", "internship", "internships"
+    );
+
+    private static final Set<String> SKILL_SECTION_HEADINGS = Set.of(
+            "skills", "technical skills", "core skills", "competencies",
+            "technologies"
+    );
+
+    private static final Set<String> CV_SECTION_HEADINGS = Set.of(
+            "professional summary", "summary", "technical skills", "skills",
+            "core skills", "competencies", "technologies", "projects", "project",
+            "education", "soft skills", "languages", "work experience",
+            "professional experience", "experience", "internship", "internships"
+    );
 
     // Docker là công nghệ container cụ thể; Git/Maven hoặc framework backend
     // không đủ chứng minh ứng viên có kiến thức Docker. Trong phạm vi đồ án,
@@ -351,24 +391,146 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             List<String> aliases = aliasesBySkillId.getOrDefault(
                     skill.getId(), List.of(skill.getName()));
 
+            CvSkillEvidence bestEvidence = null;
+            int bestEvidenceScore = Integer.MIN_VALUE;
+            Set<String> visitedOccurrences = new HashSet<>();
+
+            // Scan every occurrence of every alias. The first occurrence may
+            // be only a skills-list mention while a later project bullet
+            // contains stronger evidence of practical use.
             for (String alias : aliases) {
                 Matcher matcher = buildSkillPattern(alias).matcher(cvText);
-                if (!matcher.find()) {
-                    continue;
+
+                while (matcher.find()) {
+                    int start = matcher.start();
+                    int end = matcher.end();
+                    String occurrenceKey = start + ":" + end;
+                    if (!visitedOccurrences.add(occurrenceKey)) {
+                        continue;
+                    }
+
+                    String evidenceText = extractEvidenceContext(cvText, start, end);
+                    int evidenceScore = scoreEvidenceContext(
+                            cvText,
+                            start,
+                            evidenceText
+                    );
+
+                    if (bestEvidence == null
+                            || evidenceScore > bestEvidenceScore
+                            || (evidenceScore == bestEvidenceScore
+                            && start < bestEvidence.start())) {
+                        bestEvidence = new CvSkillEvidence(
+                                skill,
+                                evidenceText,
+                                start
+                        );
+                        bestEvidenceScore = evidenceScore;
+                    }
                 }
+            }
 
-                int start = matcher.start();
-                int end = matcher.end();
-                int evidenceStart = Math.max(0, start - EVIDENCE_CONTEXT_LENGTH);
-                int evidenceEnd = Math.min(cvText.length(), end + EVIDENCE_CONTEXT_LENGTH);
-                String evidenceText = cvText.substring(evidenceStart, evidenceEnd).strip();
-
-                result.put(skill.getId(), new CvSkillEvidence(skill, evidenceText));
-                break;
+            if (bestEvidence != null) {
+                result.put(skill.getId(), bestEvidence);
             }
         }
 
         return result;
+    }
+
+    /**
+     * Dùng toàn bộ dòng chứa kỹ năng làm evidence để không cắt mất động từ
+     * hành động nằm xa tên kỹ năng. Với dòng bất thường quá dài, thu hẹp
+     * về câu chứa kỹ năng để tránh gửi toàn bộ CV vào prompt.
+     */
+    private String extractEvidenceContext(String text, int start, int end) {
+        int lineStart = text.lastIndexOf('\\n', Math.max(0, start - 1)) + 1;
+        int lineEnd = text.indexOf('\\n', end);
+        if (lineEnd < 0) {
+            lineEnd = text.length();
+        }
+
+        String line = text.substring(lineStart, lineEnd).strip();
+        if (line.length() <= MAX_EVIDENCE_LINE_LENGTH) {
+            return line;
+        }
+
+        int sentenceStart = lineStart;
+        for (int i = start - 1; i >= lineStart; i--) {
+            char c = text.charAt(i);
+            if (c == '.' || c == '!' || c == '?' || c == ';') {
+                sentenceStart = i + 1;
+                break;
+            }
+        }
+
+        int sentenceEnd = lineEnd;
+        for (int i = end; i < lineEnd; i++) {
+            char c = text.charAt(i);
+            if (c == '.' || c == '!' || c == '?' || c == ';') {
+                sentenceEnd = i + 1;
+                break;
+            }
+        }
+
+        return text.substring(sentenceStart, sentenceEnd).strip();
+    }
+
+    private int scoreEvidenceContext(
+            String cvText,
+            int occurrenceStart,
+            String evidenceText
+    ) {
+        int score = 0;
+        if (USAGE_ACTION_PATTERN.matcher(evidenceText).find()) {
+            score += 4;
+        }
+        if (PRACTICAL_CONTEXT_PATTERN.matcher(evidenceText).find()) {
+            score += 1;
+        }
+        if (SKILL_LIST_CONTEXT_PATTERN.matcher(evidenceText).find()) {
+            score -= 2;
+        }
+        score += scoreSectionContext(cvText, occurrenceStart);
+        return score;
+    }
+
+    private int scoreSectionContext(String text, int position) {
+        int currentLineStart = text.lastIndexOf(
+                '\\n',
+                Math.max(0, position - 1)
+        ) + 1;
+        int cursor = currentLineStart - 1;
+
+        for (int scannedLines = 0; cursor >= 0 && scannedLines < 50; scannedLines++) {
+            int previousLineStart = text.lastIndexOf('\\n', cursor - 1) + 1;
+            String line = text.substring(previousLineStart, cursor).strip();
+            cursor = previousLineStart - 1;
+
+            if (line.isBlank()) {
+                continue;
+            }
+
+            String heading = line
+                    .replaceFirst("^#{1,6}\\\\s*", "")
+                    .replaceFirst("^[-*+•]\\\\s*", "")
+                    .replaceFirst(":$", "");
+            heading = SkillNameNormalizer.normalize(heading);
+            if (heading == null) {
+                continue;
+            }
+
+            if (PROJECT_EXPERIENCE_HEADINGS.contains(heading)) {
+                return 3;
+            }
+            if (SKILL_SECTION_HEADINGS.contains(heading)) {
+                return -2;
+            }
+            if (CV_SECTION_HEADINGS.contains(heading)) {
+                return 0;
+            }
+        }
+        return 0;
     }
 
     private String extractSkillContext(String text, List<String> aliases) {
@@ -487,19 +649,30 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
     }
 
     private Pattern buildSkillPattern(String alias) {
-        String[] tokens = alias.trim().split("\\s+");
+        String normalizedAlias = SkillNameNormalizer.normalize(alias);
+        if (normalizedAlias == null) {
+            return Pattern.compile("(?!)");
+        }
+
+        String[] tokens = normalizedAlias.split("\\s+");
+        String tokenSeparator = "[\\s\\-\\u2010-\\u2015_/]+";
         StringBuilder expression = new StringBuilder();
 
         for (int i = 0; i < tokens.length; i++) {
             if (i > 0) {
-                expression.append("\\s+");
+                expression.append(tokenSeparator);
             }
             expression.append(Pattern.quote(tokens[i]));
+            // Match API and APIs without pluralizing arbitrary skill names.
+            if ("api".equals(tokens[i])) {
+                expression.append("(?:s)?");
+            }
         }
 
         String javaEditionExclusion = "";
-        if (normalize(alias).equals("java")) {
-            javaEditionExclusion = "(?!\\s+(?:SE|EE|Enterprise\\s+Edition)\\b)";
+        if ("java".equals(normalizedAlias)) {
+            javaEditionExclusion = "(?!" + tokenSeparator
+                    + "(?:SE|EE|Enterprise[\\s\\-]+Edition)\\b)";
         }
 
         return Pattern.compile(
@@ -510,7 +683,7 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
     }
 
     private String normalize(String value) {
-        return value.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        return SkillNameNormalizer.normalize(value);
     }
 
     private record MissingSkillInput(
@@ -526,7 +699,7 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             String cvEvidence
     ) {}
 
-    private record CvSkillEvidence(Skill skill, String evidenceText) {}
+    private record CvSkillEvidence(Skill skill, String evidenceText, int start) {}
 
     private record SemanticMatch(
             Long missingSkillId,
