@@ -18,6 +18,7 @@ import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
 import com.smartcv.persistence.repository.analysis.JdSnapshotRepository;
 import com.smartcv.persistence.repository.skill.SkillRepository;
 import com.smartcv.persistence.repository.skill.SkillSynonymRepository;
+import com.smartcv.skill.SkillNameNormalizer;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +27,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -791,7 +791,12 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
      */
     private Pattern buildSkillPattern(String alias) {
 
-        String[] tokens = alias.trim().split("\\s+");
+        String normalizedAlias = SkillNameNormalizer.normalize(alias);
+        if (normalizedAlias == null) {
+            return Pattern.compile("(?!)");
+        }
+
+        String[] tokens = normalizedAlias.split("\\s+");
 
         /*
          * Cho phép các cụm nhiều từ được viết với khoảng trắng,
@@ -809,6 +814,12 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
             }
 
             expression.append(Pattern.quote(tokens[i]));
+
+            // API thường xuất hiện ở dạng số nhiều "APIs" trong JD/CV.
+            // Chỉ mở rộng acronym API để tránh plural hóa bừa mọi tên kỹ năng.
+            if (tokens[i].equals("api")) {
+                expression.append("(?:s)?");
+            }
         }
 
         String javaEditionExclusion = "";
@@ -837,10 +848,7 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
      * Chuẩn hóa chuỗi để so sánh synonym.
      */
     private String normalizeTerm(String value) {
-
-        return value.trim()
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("\\s+", " ");
+        return SkillNameNormalizer.normalize(value);
     }
 
     /**
