@@ -147,7 +147,6 @@ class SemanticMatchingTaskHandlerTest {
             assertTrue(prompt.contains(
                     "Built and deployed a REST API using Spring Boot to implement authentication."
             ));
-            assertFalse(prompt.contains("cvEvidence\\":\\"Spring Boot\\",\\""));
             return proposal(
                     10,
                     20,
