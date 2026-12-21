@@ -746,6 +746,52 @@ class SkillMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldClassifyVietnameseNotRequiredButAdvantageAsPreferred() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java không bắt buộc nhưng là lợi thế.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillRequirement.PREFERRED, result.getRequirement());
+    }
+
+    @Test
+    void shouldScopeVietnameseNegationToTheCorrectSkill() {
+        Skill java = createSkill(10L, "Java");
+        Skill springBoot = createSkill(11L, "Spring Boot");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Java không bắt buộc, nhưng Spring Boot bắt buộc.");
+        when(cvSnapshot.getExtractedText())
+                .thenReturn("Built applications using Java and Spring Boot.");
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(java, springBoot));
+
+        handler.execute(1L);
+
+        ArgumentCaptor<Iterable<AnalysisSkill>> captor =
+                ArgumentCaptor.forClass(Iterable.class);
+        verify(analysisSkillRepository).saveAll(captor.capture());
+
+        Map<String, AnalysisSkill> results = StreamSupport.stream(
+                        captor.getValue().spliterator(), false
+                )
+                .collect(java.util.stream.Collectors.toMap(
+                        result -> result.getSkill().getName(),
+                        result -> result
+                ));
+
+        assertEquals(SkillRequirement.UNKNOWN, results.get("Java").getRequirement());
+        assertEquals(SkillRequirement.REQUIRED, results.get("Spring Boot").getRequirement());
+    }
+
+    @Test
     void shouldNotTreatNotOnlyRequiredAsNegation() {
         Skill skill = createSkill(10L, "Java");
 
