@@ -826,9 +826,10 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
 
         String lineContext = text.substring(lineStart, lineEnd).strip();
 
-        // Với CV được trích xuất thành một dòng dài, giới hạn về câu để
-        // tránh lưu toàn bộ nội dung CV làm bằng chứng cho từng kỹ năng.
-        if (lineContext.length() > 1200) {
+        // PDFBox đôi khi trích xuất toàn bộ CV thành một dòng.
+        // Khi đó phải tách theo câu để không dùng cùng một đoạn cho cả
+        // lần xuất hiện trong Skills và lần xuất hiện trong Projects.
+        if (lineContext.length() > 1200 || text.indexOf('\\n') < 0) {
             int sentenceStart = lineStart;
             for (int i = start - 1; i >= lineStart; i--) {
                 char c = text.charAt(i);
