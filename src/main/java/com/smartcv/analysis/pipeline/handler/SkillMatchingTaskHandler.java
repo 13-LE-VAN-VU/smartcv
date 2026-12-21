@@ -72,6 +72,14 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
             );
 
+    private static final Pattern SAME_SKILL_PREFERRED_CONTINUATION_PATTERN =
+            Pattern.compile(
+                    "^\\s*(?:and\\s+)?(?:nice\\s+to\\s+have|preferred|desirable|a\\s+plus|bonus"
+                            + "|is\\s+preferred|is\\s+desirable|is\\s+an\\s+advantage"
+                            + "|ưu\\s+tiên|là\\s+lợi\\s+thế|khuyến\\s+khích)",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
+            );
+
     private static final Pattern EXPLICIT_REQUIREMENT_PREDICATE_PATTERN =
             Pattern.compile(
                     "\\b(?:is|are|was|were|must|should|will|would)\\b"
@@ -717,7 +725,9 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
                         currentContext.substring(clauseMatcher.end());
                 // "not required but nice to have" vẫn nói về cùng kỹ năng.
                 // Chỉ tách khi mệnh đề sau có chủ ngữ/predicate yêu cầu riêng.
-                if (EXPLICIT_REQUIREMENT_PREDICATE_PATTERN
+                if (!SAME_SKILL_PREFERRED_CONTINUATION_PATTERN
+                        .matcher(followingClause).find()
+                        && EXPLICIT_REQUIREMENT_PREDICATE_PATTERN
                         .matcher(followingClause).find()) {
                     relevantClauseEnd = clauseMatcher.start();
                     break;
