@@ -93,6 +93,12 @@ public class AnalysisDetailService {
                 analysisTaskRepository
                         .findAllByAnalysis_IdOrderByIdAsc(analysisId);
 
+        AnalysisTaskStatus semanticTaskStatus = tasks.stream()
+                .filter(task -> task.getTaskType() == AnalysisTaskType.SEMANTIC_MATCHING)
+                .map(AnalysisTask::getStatus)
+                .findFirst()
+                .orElse(null);
+
         AnalysisTaskStatus contextTaskStatus = tasks.stream()
                 .filter(task -> task.getTaskType()
                         == AnalysisTaskType.CONTEXT_CLASSIFICATION)
@@ -116,11 +122,37 @@ public class AnalysisDetailService {
                         .toList()
                 : List.of();
 
-        List<String> warnings = scoringWarnings.isEmpty()
-                ? List.of()
-                : List.of("Chưa xác định được ngữ cảnh sử dụng cho: "
-                        + String.join(", ", scoringWarnings)
-                        + ". Các kỹ năng này đóng góp 0 điểm cho nhóm tương ứng.");
+        List<String> warnings = new java.util.ArrayList<>();
+
+        if (semanticTaskStatus == AnalysisTaskStatus.FAILED) {
+            warnings.add(
+                    "Semantic Matching không hoàn thành; các kỹ năng chưa khớp "
+                            + "không được bổ sung quan hệ ngữ nghĩa."
+            );
+        } else if (semanticTaskStatus == AnalysisTaskStatus.SKIPPED) {
+            warnings.add(
+                    "Semantic Matching bị bỏ qua do bước Skill Matching chưa hoàn thành."
+            );
+        }
+
+        if (contextTaskStatus == AnalysisTaskStatus.FAILED
+                || contextTaskStatus == AnalysisTaskStatus.SKIPPED) {
+            String unknownNames = scoringWarnings.isEmpty()
+                    ? ""
+                    : " Kỹ năng chưa xác định ngữ cảnh: "
+                            + String.join(", ", scoringWarnings) + ".";
+            warnings.add(
+                    "Context Classification không hoàn thành; các kỹ năng có ngữ cảnh "
+                            + "UNKNOWN đóng góp 0 điểm." + unknownNames
+            );
+        } else if (contextTaskStatus == AnalysisTaskStatus.COMPLETED
+                && !scoringWarnings.isEmpty()) {
+            warnings.add(
+                    "Chưa xác định được ngữ cảnh sử dụng cho: "
+                            + String.join(", ", scoringWarnings)
+                            + ". Các kỹ năng này đóng góp 0 điểm cho nhóm tương ứng."
+            );
+        }
 
         AnalysisDetailResponse.ScoreSummary scores =
                 new AnalysisDetailResponse.ScoreSummary(
