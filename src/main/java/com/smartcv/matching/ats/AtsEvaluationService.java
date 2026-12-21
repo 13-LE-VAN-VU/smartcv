@@ -14,6 +14,7 @@ import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
 import com.smartcv.persistence.repository.ats.AtsResultRepository;
 import com.smartcv.persistence.repository.skill.SkillRepository;
 import com.smartcv.persistence.repository.skill.SkillSynonymRepository;
+import com.smartcv.skill.SkillNameNormalizer;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -710,23 +711,37 @@ public class AtsEvaluationService {
             return false;
         }
 
-        String[] words = term.trim().split("\\s+");
+        String normalizedTerm = SkillNameNormalizer.normalize(term);
+        if (normalizedTerm == null) {
+            return false;
+        }
 
+        String[] words = normalizedTerm.split("\\s+");
+        String tokenSeparator = "[\\s\\-\\u2010-\\u2015_/]+";
         StringBuilder regex = new StringBuilder();
 
         for (int i = 0; i < words.length; i++) {
-
             if (i > 0) {
-                regex.append("\\s+");
+                regex.append(tokenSeparator);
             }
 
             regex.append(Pattern.quote(words[i]));
+            if ("api".equals(words[i])) {
+                regex.append("(?:s)?");
+            }
+        }
+
+        String javaEditionExclusion = "";
+        if ("java".equals(normalizedTerm)) {
+            javaEditionExclusion = "(?!" + tokenSeparator
+                    + "(?:SE|EE|Enterprise[\\s\\-]+Edition)\\b)";
         }
 
         Pattern pattern = Pattern.compile(
-                "(?iu)(?<![\\p{L}\\p{N}])"
+                "(?iu)(?<![\\p{L}\\p{N}_])"
                         + regex
-                        + "(?![\\p{L}\\p{N}])"
+                        + javaEditionExclusion
+                        + "(?![\\p{L}\\p{N}_])"
         );
 
         return pattern.matcher(text).find();
