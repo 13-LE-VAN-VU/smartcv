@@ -15,15 +15,12 @@ import com.smartcv.persistence.entity.skill.Skill;
 import com.smartcv.persistence.entity.skill.SkillStatus;
 import com.smartcv.persistence.entity.skill.SkillType;
 import com.smartcv.persistence.entity.skill.SkillSynonym;
-import com.smartcv.persistence.entity.skill.SkillRelationship;
-import com.smartcv.persistence.entity.skill.SkillRelationshipStatus;
 import com.smartcv.persistence.repository.analysis.AnalysisRepository;
 import com.smartcv.persistence.repository.analysis.AnalysisSkillRepository;
 import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
 import com.smartcv.persistence.repository.analysis.JdSnapshotRepository;
 import com.smartcv.persistence.repository.skill.SkillRepository;
 import com.smartcv.persistence.repository.skill.SkillSynonymRepository;
-import com.smartcv.persistence.repository.skill.SkillRelationshipRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,7 +61,6 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
     private final AnalysisSkillRepository analysisSkillRepository;
     private final SkillRepository skillRepository;
     private final SkillSynonymRepository skillSynonymRepository;
-    private final SkillRelationshipRepository skillRelationshipRepository;
     private final AiProvider aiProvider;
     private final ObjectMapper objectMapper;
 
@@ -75,7 +71,6 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             AnalysisSkillRepository analysisSkillRepository,
             SkillRepository skillRepository,
             SkillSynonymRepository skillSynonymRepository,
-            SkillRelationshipRepository skillRelationshipRepository,
             AiProvider aiProvider,
             ObjectMapper objectMapper
     ) {
@@ -85,7 +80,6 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
         this.analysisSkillRepository = Objects.requireNonNull(analysisSkillRepository);
         this.skillRepository = Objects.requireNonNull(skillRepository);
         this.skillSynonymRepository = Objects.requireNonNull(skillSynonymRepository);
-        this.skillRelationshipRepository = Objects.requireNonNull(skillRelationshipRepository);
         this.aiProvider = Objects.requireNonNull(aiProvider);
         this.objectMapper = Objects.requireNonNull(objectMapper);
     }
@@ -192,45 +186,7 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             return;
         }
 
-        List<Long> requiredSkillIds = missingInputs.stream()
-                .map(MissingSkillInput::skillId)
-                .distinct()
-                .toList();
-        List<Long> candidateSkillIds = cvInputs.stream()
-                .map(CvSkillInput::skillId)
-                .distinct()
-                .toList();
-
-        List<SkillRelationship> approvedRelationships =
-                skillRelationshipRepository
-                        .findAllByRequiredSkill_IdInAndCandidateSkill_IdInAndStatusOrderByPriorityAscIdAsc(
-                                requiredSkillIds,
-                                candidateSkillIds,
-                                SkillRelationshipStatus.ACTIVE
-                        ).stream()
-                        .filter(relationship -> requiredSkillIds.contains(relationship.getRequiredSkill().getId()))
-                        .filter(relationship -> candidateSkillIds.contains(relationship.getCandidateSkill().getId()))
-                        .filter(relationship -> relationship.getRequiredSkill().getStatus() == SkillStatus.ACTIVE
-                                && relationship.getRequiredSkill().getType() == SkillType.HARD
-                                && relationship.getCandidateSkill().getStatus() == SkillStatus.ACTIVE
-                                && relationship.getCandidateSkill().getType() == SkillType.HARD)
-                        .toList();
-
-        if (approvedRelationships.isEmpty()) {
-            return;
-        }
-
-        List<RelationshipInput> relationshipInputs = approvedRelationships.stream()
-                .map(relationship -> new RelationshipInput(
-                        relationship.getRequiredSkill().getId(),
-                        relationship.getCandidateSkill().getId(),
-                        relationship.getRelationshipType(),
-                        relationship.getRationale(),
-                        relationship.getPriority().intValue()
-                ))
-                .toList();
-
-        String prompt = buildPrompt(missingInputs, cvInputs, relationshipInputs);
+        String prompt = buildPrompt(missingInputs, cvInputs);
         String aiResponse = aiProvider.generateText(prompt);
         List<SemanticMatch> proposedMatches = parseResponse(aiResponse);
 
@@ -253,27 +209,26 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             }
         }
 
-        Map<String, SkillRelationship> approvedByPair = new HashMap<>();
-        for (SkillRelationship relationship : approvedRelationships) {
-            approvedByPair.put(
-                    pairKey(relationship.getRequiredSkill().getId(),
-                            relationship.getCandidateSkill().getId()),
-                    relationship
-            );
-        }
-
-        List<SemanticMatch> validatedProposals = proposedMatches.stream()
+        // Backend chỉ chấp nhận ID thuộc hai danh sách đầu vào và CV evidence đã xác minh.
+        // Nếu AI trả nhiều candidate cho cùng một kỹ năng JD, bỏ qua nhóm đó thay vì
+        // tự chọn một candidate theo ID hoặc thứ tự phản hồi không đáng tin cậy.
+        Map<Long, List<SemanticMatch>> proposalsByMissingSkill = proposedMatches.stream()
                 .filter(proposal -> missingBySkillId.containsKey(proposal.missingSkillId()))
                 .filter(proposal -> evidenceBySkillId.containsKey(proposal.relatedSkillId()))
-                .filter(proposal -> approvedByPair.containsKey(
-                        pairKey(proposal.missingSkillId(), proposal.relatedSkillId())))
-                .sorted(Comparator
-                        .comparingInt((SemanticMatch proposal) ->
-                                approvedByPair.get(pairKey(
-                                        proposal.missingSkillId(), proposal.relatedSkillId()
-                                )).getPriority())
-                        .thenComparing(SemanticMatch::missingSkillId)
-                        .thenComparing(SemanticMatch::relatedSkillId))
+                .filter(proposal -> !Objects.equals(
+                        proposal.missingSkillId(), proposal.relatedSkillId()))
+                .filter(proposal -> proposal.relationReason() != null
+                        && !proposal.relationReason().isBlank())
+                .collect(java.util.stream.Collectors.groupingBy(
+                        SemanticMatch::missingSkillId,
+                        LinkedHashMap::new,
+                        java.util.stream.Collectors.toList()
+                ));
+
+        List<SemanticMatch> validatedProposals = proposalsByMissingSkill.values().stream()
+                .filter(proposals -> proposals.size() == 1)
+                .map(proposals -> proposals.get(0))
+                .sorted(Comparator.comparing(SemanticMatch::missingSkillId))
                 .toList();
 
         // Một kỹ năng CV có thể hỗ trợ nhiều kỹ năng JD.
@@ -284,21 +239,16 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
         for (SemanticMatch proposal : validatedProposals) {
             AnalysisSkill missingSkill = missingBySkillId.get(proposal.missingSkillId());
             CvSkillEvidence relatedEvidence = evidenceBySkillId.get(proposal.relatedSkillId());
-            SkillRelationship approved = approvedByPair.get(
-                    pairKey(proposal.missingSkillId(), proposal.relatedSkillId())
-            );
-
-            if (missingSkill == null || relatedEvidence == null || approved == null) {
+            if (missingSkill == null || relatedEvidence == null) {
                 continue;
             }
             if (updatedMissingSkillIds.contains(proposal.missingSkillId())) {
                 continue;
             }
 
-            // Rationale chuẩn lấy từ catalog đã được Admin duyệt, không dùng lời giải thích AI.
             missingSkill.updateSemanticMatchResult(
                     relatedEvidence.skill().getName(),
-                    approved.getRationale(),
+                    proposal.relationReason().strip(),
                     relatedEvidence.evidenceText(),
                     "CV"
             );
@@ -427,53 +377,53 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
 
     private String buildPrompt(
             List<MissingSkillInput> missingSkills,
-            List<CvSkillInput> cvSkills,
-            List<RelationshipInput> approvedRelationships
+            List<CvSkillInput> cvSkills
     ) {
         try {
             String missingJson = objectMapper.writeValueAsString(missingSkills);
             String cvJson = objectMapper.writeValueAsString(cvSkills);
-            String relationshipsJson = objectMapper.writeValueAsString(approvedRelationships);
 
             return """
-                    Bạn là bộ phân tích quan hệ giữa kỹ năng trong tuyển dụng.
-                    Chỉ sử dụng dữ liệu được cung cấp. Không suy diễn kỹ năng không có trong danh sách.
+                    Bạn là chuyên gia đánh giá mức độ liên quan về mặt chuyên môn giữa kỹ năng tuyển dụng.
+                    Hãy đánh giá ngữ nghĩa dựa trên nội dung và bằng chứng, không dựa trên việc hai kỹ năng
+                    cùng thuộc lĩnh vực CNTT.
 
                     NHIỆM VỤ:
-                    Với mỗi kỹ năng JD đang thiếu, rà soát các cặp trong approvedRelationships
-                    và xác định tất cả cặp có candidate skill xuất hiện trong CV với bằng chứng phù hợp.
-                    Không tự tạo cặp ngoài danh mục; không bỏ qua cặp hợp lệ chỉ để giới hạn một kết quả.
-                    Backend sẽ chọn một cặp theo priority tăng dần, requiredSkillId tăng dần,
-                    candidateSkillId tăng dần. Nếu không có cặp phù hợp, trả matches là mảng rỗng.
+                    Với từng kỹ năng JD đang thiếu, tìm tối đa MỘT kỹ năng tốt nhất trong cvSkills
+                    có thể chứng minh ứng viên đã có năng lực tương đương hoặc năng lực nền tảng
+                    thực sự hỗ trợ kỹ năng JD. Chỉ trả kết quả khi có căn cứ chuyên môn rõ ràng.
+                    Nếu không có candidate đủ phù hợp, không tạo kết quả cho kỹ năng JD đó.
 
-                    QUY TẮC:
-                    - missingSkillId phải lấy từ danh sách missingSkills.
-                    - relatedSkillId phải lấy từ danh sách cvSkills.
-                    - Cặp (missingSkillId, relatedSkillId) bắt buộc tồn tại trong approvedRelationships.
-                    - Chỉ đề xuất cặp quan hệ đã được Admin xác minh trong danh mục.
-                    - cvSkills là các kỹ năng đã được Backend xác minh xuất hiện trực tiếp trong CV.
-                    - Không tạo ID, tên kỹ năng, bằng chứng hoặc thông tin mới.
-                    - Không đề xuất kỹ năng chỉ vì chúng cùng thuộc lĩnh vực CNTT.
-                    - relationReason giải thích ngắn gọn mối quan hệ chuyên môn cụ thể.
-                    - Không trả về kỹ năng trùng chính nó.
-                    - Có thể đề xuất nhiều candidateSkillId cho cùng một missingSkillId nếu từng cặp đều có căn cứ.
-                    - Nếu không có quan hệ phù hợp, trả matches là mảng rỗng.
+                    NGUYÊN TẮC:
+                    - missingSkillId chỉ được lấy từ missingSkills.
+                    - relatedSkillId chỉ được lấy từ cvSkills.
+                    - cvSkills đã được Backend xác minh là kỹ năng HARD, ACTIVE và có bằng chứng
+                      xuất hiện trực tiếp trong CV. Không tự tạo thêm kỹ năng hoặc bằng chứng.
+                    - Đọc jdContext và cvEvidence để đánh giá ngữ cảnh, không chỉ so khớp tên.
+                    - Chỉ coi là liên quan khi candidate có quan hệ chuyên môn cụ thể, có thể giải thích
+                      được vì sao năng lực đó hỗ trợ hoặc là nền tảng đáng kể cho yêu cầu JD.
+                    - Không coi hai kỹ năng là liên quan chỉ vì cùng ngôn ngữ, framework, công cụ,
+                      lĩnh vực rộng hoặc cùng hệ sinh thái.
+                    - Không coi kỹ năng gần tên, cùng nhóm hoặc thường đi chung là tương đương.
+                    - Không đề xuất kỹ năng trùng chính nó.
+                    - Mỗi missingSkillId chỉ được xuất hiện tối đa một lần trong matches.
+                    - relationReason phải giải thích cụ thể mối liên hệ dựa trên dữ liệu được cung cấp.
+                    - Không có kết quả phù hợp thì trả matches là mảng rỗng.
 
-                    ĐỊNH DẠNG ĐẦU RA:
-                    Chỉ trả về JSON hợp lệ, không Markdown, không giải thích bên ngoài JSON:
+                    ĐỊNH DẠNG:
+                    Chỉ trả JSON hợp lệ, không Markdown và không văn bản ngoài JSON:
                     {
                       "matches": [
                         {
                           "missingSkillId": 10,
                           "relatedSkillId": 15,
-                          "relationReason": "Lý do cụ thể"
+                          "relationReason": "Giải thích cụ thể dựa trên ngữ cảnh và bằng chứng."
                         }
                       ]
                     }
 
                     missingSkills:
-                    """ + missingJson + "\n\napprovedRelationships:\n" + relationshipsJson
-                    + "\n\ncvSkills:\n" + cvJson;
+                    """ + missingJson + "\n\ncvSkills:\n" + cvJson;
         } catch (Exception exception) {
             throw new IllegalStateException(
                     "Không thể tạo dữ liệu JSON cho Semantic Matching.", exception);
@@ -550,10 +500,6 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
         );
     }
 
-    private String pairKey(Long requiredSkillId, Long candidateSkillId) {
-        return requiredSkillId + ":" + candidateSkillId;
-    }
-
     private String normalize(String value) {
         return value.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
     }
@@ -569,14 +515,6 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
             Long skillId,
             String skillName,
             String cvEvidence
-    ) {}
-
-    private record RelationshipInput(
-            Long requiredSkillId,
-            Long candidateSkillId,
-            String relationshipType,
-            String rationale,
-            Integer priority
     ) {}
 
     private record CvSkillEvidence(Skill skill, String evidenceText) {}
