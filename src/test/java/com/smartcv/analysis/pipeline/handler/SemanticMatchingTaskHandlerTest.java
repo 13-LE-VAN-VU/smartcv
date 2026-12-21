@@ -95,6 +95,7 @@ class SemanticMatchingTaskHandlerTest {
                 .thenReturn("Worked on documentation and project coordination.");
         when(jdSnapshot.getJdContent()).thenReturn("Required skill: Java.");
 
+        when(missingAnalysisSkill.getSkillNameSnapshot()).thenReturn("Java");
         when(missingAnalysisSkill.getSkillTypeSnapshot()).thenReturn(SkillType.HARD);
         when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
                 1L, SkillMatchStatus.MISSING))
