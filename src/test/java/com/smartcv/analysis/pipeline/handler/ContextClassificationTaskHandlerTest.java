@@ -132,6 +132,7 @@ class ContextClassificationTaskHandlerTest {
         when(dictionarySkill.getId()).thenReturn(201L);
         when(communication.getSkill()).thenReturn(dictionarySkill);
         when(communication.getSkillNameSnapshot()).thenReturn("Communication");
+        when(communication.getSkillTypeSnapshot()).thenReturn(SkillType.SOFT);
         when(communication.getMatchStatus()).thenReturn(SkillMatchStatus.MATCHED);
         when(communication.getEvidenceText()).thenReturn("Technical Skills: Communication");
         when(communication.getContext()).thenReturn(SkillContext.UNKNOWN);
@@ -163,6 +164,7 @@ class ContextClassificationTaskHandlerTest {
         when(dictionarySkill.getId()).thenReturn(202L);
         when(communication.getSkill()).thenReturn(dictionarySkill);
         when(communication.getSkillNameSnapshot()).thenReturn("Communication");
+        when(communication.getSkillTypeSnapshot()).thenReturn(SkillType.SOFT);
         when(communication.getMatchStatus()).thenReturn(SkillMatchStatus.MATCHED);
         when(communication.getEvidenceText()).thenReturn(
                 "Presented the API design to teammates and communicated implementation decisions."
