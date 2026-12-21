@@ -478,7 +478,7 @@ public class CvImprovementSuggestionTaskHandler implements AnalysisTaskHandler {
                 || content.contains("bổ sung")
                 || content.contains("liệt kê")
                 || content.contains("đưa vào")
-                || Pattern.compile("\\\\b(add|include|list|mention)\\\\b")
+                || Pattern.compile("\\b(add|include|list|mention)\\b")
                         .matcher(content)
                         .find();
 
