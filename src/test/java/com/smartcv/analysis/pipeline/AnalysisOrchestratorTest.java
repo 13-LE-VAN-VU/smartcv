@@ -182,6 +182,51 @@ class AnalysisOrchestratorTest {
     }
 
     /**
+     * Semantic/Context là bước AI bổ sung. Khi một hoặc cả hai lỗi,
+     * Java Skill Matching và ATS vẫn phải cho phép tính điểm cơ bản.
+     */
+    @Test
+    void shouldCalculateBaselineScoreWhenAiEnrichmentTasksFail() {
+        when(taskResultService.getStatus(
+                ANALYSIS_ID,
+                AnalysisTaskType.SEMANTIC_MATCHING
+        )).thenReturn(AnalysisTaskStatus.FAILED);
+
+        when(taskResultService.getStatus(
+                ANALYSIS_ID,
+                AnalysisTaskType.CONTEXT_CLASSIFICATION
+        )).thenReturn(AnalysisTaskStatus.FAILED);
+
+        when(taskResultService.getStatus(
+                ANALYSIS_ID,
+                AnalysisTaskType.SCORE_CALCULATION
+        )).thenReturn(
+                AnalysisTaskStatus.PENDING,
+                AnalysisTaskStatus.COMPLETED
+        );
+
+        when(taskExecutionService.execute(
+                ANALYSIS_ID,
+                AnalysisTaskType.SCORE_CALCULATION
+        )).thenReturn(AnalysisTaskExecutionResult.completed(
+                ANALYSIS_ID,
+                AnalysisTaskType.SCORE_CALCULATION,
+                "Baseline score calculated"
+        ));
+
+        when(finalizationService.finalizeAnalysis(ANALYSIS_ID))
+                .thenReturn(AnalysisStatus.PARTIAL);
+
+        assertDoesNotThrow(() -> orchestrator.execute(ANALYSIS_ID));
+
+        verify(taskExecutionService).execute(
+                ANALYSIS_ID,
+                AnalysisTaskType.SCORE_CALCULATION
+        );
+        verify(finalizationService).finalizeAnalysis(ANALYSIS_ID);
+    }
+
+    /**
      * Task đầu tiên đang RUNNING:
      * Pipeline phải dừng.
      * Không được Finalize hoặc dispatch Skill Discovery.
