@@ -117,13 +117,13 @@ public class AnalysisOrchestrator {
             return;
         }
 
-        boolean semanticCompleted =
-                isCompleted(semanticStatus);
-
+        // Context classification remains useful for direct Java matches
+        // even when Semantic Matching is unavailable.
+        // Missing skills simply remain UNKNOWN when no semantic relation exists.
         // 5. CONTEXT CLASSIFICATION
         AnalysisTaskStatus contextStatus;
 
-        if (skillMatchingCompleted && semanticCompleted) {
+        if (skillMatchingCompleted) {
 
             contextStatus = executeTask(
                     analysisId,
@@ -143,16 +143,14 @@ public class AnalysisOrchestrator {
             return;
         }
 
-        boolean contextCompleted =
-                isCompleted(contextStatus);
-
         // 6. SCORE CALCULATION
+        // Semantic Matching and Context Classification are AI enrichment
+        // steps. If either fails, the score calculator can still use the
+        // deterministic Java matches and UNKNOWN contexts conservatively.
+        // ATS and direct Skill Matching remain mandatory score inputs.
         AnalysisTaskStatus scoreStatus;
 
-        if (skillMatchingCompleted
-                && semanticCompleted
-                && contextCompleted
-                && atsCompleted) {
+        if (skillMatchingCompleted && atsCompleted) {
 
             scoreStatus = executeTask(
                     analysisId,
@@ -164,7 +162,7 @@ public class AnalysisOrchestrator {
             scoreStatus = skipTask(
                     analysisId,
                     AnalysisTaskType.SCORE_CALCULATION,
-                    "Không đủ kết quả đầu vào để tính Match Score."
+                    "Không có đủ kết quả Java Skill Matching và ATS để tính Match Score."
             );
         }
 
