@@ -135,6 +135,42 @@ class SemanticMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldAllowOneCvSkillToSupportMultipleMissingJdSkills() {
+        stubScenario("Used Java, Docker and Spring Boot to build backend services.");
+
+        AnalysisSkill missingDocker = mock(AnalysisSkill.class);
+        Skill docker = mock(Skill.class);
+        when(docker.getId()).thenReturn(11L);
+        when(docker.getName()).thenReturn("Docker");
+        when(docker.getType()).thenReturn(SkillType.HARD);
+        when(missingDocker.getSkill()).thenReturn(docker);
+        when(missingDocker.getSkillNameSnapshot()).thenReturn("Docker");
+        when(missingDocker.getSkillTypeSnapshot()).thenReturn(SkillType.HARD);
+        when(missingDocker.getRequirement()).thenReturn(SkillRequirement.REQUIRED);
+
+        lenient().when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(missingSkill, docker, relatedSkill));
+        when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
+                1L, SkillMatchStatus.MISSING))
+                .thenReturn(List.of(missingAnalysisSkill, missingDocker));
+        when(aiProvider.generateText(any())).thenReturn("""
+                {"matches":[
+                  {"missingSkillId":10,"relatedSkillId":20,"relationReason":"Spring Boot is a Java framework."},
+                  {"missingSkillId":11,"relatedSkillId":20,"relationReason":"Spring Boot applications can be packaged and deployed in Docker."}
+                ]}
+                """);
+
+        handler.execute(1L);
+
+        verify(missingAnalysisSkill).updateSemanticMatchResult(
+                eq("Spring Boot"), contains("Java framework"), contains("Spring Boot"), eq("CV"));
+        verify(missingDocker).updateSemanticMatchResult(
+                eq("Spring Boot"), contains("packaged and deployed"), contains("Spring Boot"), eq("CV"));
+        verify(analysisSkillRepository).saveAll(argThat(saved ->
+                saved.size() == 2 && saved.contains(missingAnalysisSkill) && saved.contains(missingDocker)));
+    }
+
+    @Test
     void shouldRejectMultipleCandidatesForTheSameMissingSkillAsAmbiguous() {
         stubScenario("Used Spring Boot and Docker in production projects.");
         when(relatedSkill.getName()).thenReturn("Spring Boot");
