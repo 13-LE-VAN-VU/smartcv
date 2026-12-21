@@ -68,6 +68,13 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
     private static final Pattern REQUIREMENT_CLAUSE_BOUNDARY_PATTERN =
             Pattern.compile("\\b(but|however|whereas)\\b", Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern EXPLICIT_REQUIREMENT_PREDICATE_PATTERN =
+            Pattern.compile(
+                    "\\b(?:is|are|was|were|must|should|will|would)\\b"
+                            + ".{0,120}\\b(required|mandatory|essential|necessary|preferred|desirable)\\b",
+                    Pattern.CASE_INSENSITIVE
+            );
+
     /*
      * Các cách diễn đạt phủ định yêu cầu bắt buộc.
      * Phải kiểm tra trước REQUIRED_PATTERN và kế thừa heading,
@@ -695,8 +702,15 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
             if (clauseMatcher.start() < skillOffset) {
                 relevantClauseStart = clauseMatcher.end();
             } else {
-                relevantClauseEnd = clauseMatcher.start();
-                break;
+                String followingClause =
+                        currentContext.substring(clauseMatcher.end());
+                // "not required but nice to have" vẫn nói về cùng kỹ năng.
+                // Chỉ tách khi mệnh đề sau có chủ ngữ/predicate yêu cầu riêng.
+                if (EXPLICIT_REQUIREMENT_PREDICATE_PATTERN
+                        .matcher(followingClause).find()) {
+                    relevantClauseEnd = clauseMatcher.start();
+                    break;
+                }
             }
         }
 
