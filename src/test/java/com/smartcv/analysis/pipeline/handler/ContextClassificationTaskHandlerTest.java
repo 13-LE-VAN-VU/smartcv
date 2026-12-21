@@ -64,7 +64,8 @@ class ContextClassificationTaskHandlerTest {
         when(cvSnapshotRepository.findByAnalysis_Id(1L)).thenReturn(Optional.of(cvSnapshot));
         when(cvSnapshot.getExtractionStatus()).thenReturn(CvExtractionStatus.COMPLETED);
         when(cvSnapshot.getExtractedText()).thenReturn(
-                "Built a REST API using Java and Spring Boot in a university project.");
+                "Technical Skills: Java, Spring Boot. "
+                        + "Projects: Built a REST API using Java and Spring Boot in a university project.");
         when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
                 .thenReturn(List.of(relatedSkill, matchedSkill, missingSkill));
 
@@ -78,7 +79,8 @@ class ContextClassificationTaskHandlerTest {
         when(relatedDictionarySkill.getId()).thenReturn(102L);
         when(relatedSkill.getSkillNameSnapshot()).thenReturn("Spring Boot");
         when(relatedSkill.getMatchStatus()).thenReturn(SkillMatchStatus.RELATED);
-        when(relatedSkill.getEvidenceText()).thenReturn("and Spring Boot in a university project.");
+        when(relatedSkill.getEvidenceText()).thenReturn(
+                "Built a REST API using Java and Spring Boot in a university project.");
         when(relatedSkill.getRelatedSkillName()).thenReturn("Spring Boot");
         when(relatedSkill.getRelationReason()).thenReturn("The CV shows Spring Boot, which is related to the requested framework skill.");
 
@@ -115,6 +117,33 @@ class ContextClassificationTaskHandlerTest {
         verify(aiProvider).generateText(contains("Spring Boot"));
     }
 
+
+    @Test
+    void shouldPreferExplicitProjectUsageWhenPromptContainsSkillListAndUsageEvidence() {
+        stubValidScenario();
+        when(matchedSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
+        when(relatedSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
+        when(aiProvider.generateText(any())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(0);
+            org.junit.jupiter.api.Assertions.assertTrue(
+                    prompt.contains("ưu tiên đánh giá câu mô tả hành động")
+            );
+            org.junit.jupiter.api.Assertions.assertTrue(
+                    prompt.contains("không hạ xuống MENTIONED")
+            );
+            return """
+                    {"classifications":[
+                      {"skillId":101,"context":"USED","reason":"The evidence describes building a REST API using Java."},
+                      {"skillId":102,"context":"USED","reason":"The evidence describes using Spring Boot in a university project."}
+                    ]}
+                    """;
+        });
+
+        handler.execute(1L);
+
+        verify(matchedSkill).updateContext(SkillContext.USED);
+        verify(relatedSkill).updateContext(SkillContext.USED);
+    }
 
     @Test
     void shouldClassifyRelatedSkillAsMentionedWhenEvidenceOnlyListsIt() {
