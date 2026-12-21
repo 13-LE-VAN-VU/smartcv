@@ -119,6 +119,70 @@ class ContextClassificationTaskHandlerTest {
 
 
     @Test
+    void shouldDowngradeCommunicationUsedWhenEvidenceHasNoCommunicationAction() {
+        when(analysisRepository.findById(1L)).thenReturn(Optional.of(analysis));
+        when(cvSnapshotRepository.findByAnalysis_Id(1L)).thenReturn(Optional.of(cvSnapshot));
+        when(cvSnapshot.getExtractionStatus()).thenReturn(CvExtractionStatus.COMPLETED);
+        when(cvSnapshot.getExtractedText()).thenReturn(
+                "Technical Skills: Communication, Java. Projects: Built a REST API using Java."
+        );
+
+        AnalysisSkill communication = mock(AnalysisSkill.class);
+        Skill dictionarySkill = mock(Skill.class);
+        when(dictionarySkill.getId()).thenReturn(201L);
+        when(communication.getSkill()).thenReturn(dictionarySkill);
+        when(communication.getSkillNameSnapshot()).thenReturn("Communication");
+        when(communication.getMatchStatus()).thenReturn(SkillMatchStatus.MATCHED);
+        when(communication.getEvidenceText()).thenReturn("Technical Skills: Communication");
+        when(communication.getContext()).thenReturn(SkillContext.UNKNOWN);
+        when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
+                .thenReturn(List.of(communication));
+
+        when(aiProvider.generateText(any())).thenReturn("""
+                {"classifications":[
+                  {"skillId":201,"context":"USED","reason":"The CV describes building an API."}
+                ]}
+                """);
+
+        handler.execute(1L);
+
+        verify(communication).updateContext(SkillContext.MENTIONED);
+    }
+
+    @Test
+    void shouldKeepCommunicationUsedWhenEvidenceShowsExplicitCommunicationAction() {
+        when(analysisRepository.findById(1L)).thenReturn(Optional.of(analysis));
+        when(cvSnapshotRepository.findByAnalysis_Id(1L)).thenReturn(Optional.of(cvSnapshot));
+        when(cvSnapshot.getExtractionStatus()).thenReturn(CvExtractionStatus.COMPLETED);
+        when(cvSnapshot.getExtractedText()).thenReturn(
+                "Projects: Presented the API design to teammates and communicated implementation decisions."
+        );
+
+        AnalysisSkill communication = mock(AnalysisSkill.class);
+        Skill dictionarySkill = mock(Skill.class);
+        when(dictionarySkill.getId()).thenReturn(202L);
+        when(communication.getSkill()).thenReturn(dictionarySkill);
+        when(communication.getSkillNameSnapshot()).thenReturn("Communication");
+        when(communication.getMatchStatus()).thenReturn(SkillMatchStatus.MATCHED);
+        when(communication.getEvidenceText()).thenReturn(
+                "Presented the API design to teammates and communicated implementation decisions."
+        );
+        when(communication.getContext()).thenReturn(SkillContext.UNKNOWN);
+        when(analysisSkillRepository.findAllByAnalysis_IdOrderBySkillNameSnapshotAsc(1L))
+                .thenReturn(List.of(communication));
+
+        when(aiProvider.generateText(any())).thenReturn("""
+                {"classifications":[
+                  {"skillId":202,"context":"USED","reason":"The candidate presented and communicated technical decisions."}
+                ]}
+                """);
+
+        handler.execute(1L);
+
+        verify(communication).updateContext(SkillContext.USED);
+    }
+
+    @Test
     void shouldPreferExplicitProjectUsageWhenPromptContainsSkillListAndUsageEvidence() {
         stubValidScenario();
         String completeEvidence = "Technical Skills: Java, Spring Boot. "
