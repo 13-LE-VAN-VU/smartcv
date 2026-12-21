@@ -155,6 +155,40 @@ class SkillMatchingTaskHandlerTest {
     }
 
     @Test
+    void shouldPreferProjectUsageEvidenceOverEarlierSkillListMention() {
+
+        Skill skill = createSkill(10L, "Java");
+
+        when(cvSnapshot.getExtractedText()).thenReturn("""
+                TECHNICAL SKILLS
+                Java, Spring Boot
+
+                EDUCATION
+                Bachelor of Information Technology.
+                Coursework includes databases and software engineering.
+
+                PROJECTS
+                Employee Management Web Application
+                Developed backend services using Java and Spring Boot to implement
+                employee CRUD operations and persist data in MySQL.
+                """);
+
+        when(skillRepository.findAllByStatusOrderByNameAsc(
+                SkillStatus.ACTIVE
+        )).thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertEquals(SkillMatchStatus.MATCHED, result.getMatchStatus());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                result.getEvidenceText().contains(
+                        "Developed backend services using Java"
+                ),
+                "Evidence should prefer the project description over the skill list."
+        );
+    }
+
+    @Test
     void shouldCreateMissingSkillWhenSkillDoesNotExistInCv() {
 
         Skill skill = createSkill(10L, "Java");
