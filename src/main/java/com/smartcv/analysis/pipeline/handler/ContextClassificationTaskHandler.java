@@ -248,6 +248,9 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
                       hành động đó có áp dụng đúng kỹ năng đang phân loại hay không.
                     - Chỉ chọn USED khi evidence thể hiện rõ ứng viên đã áp dụng relatedSkillName trong một công việc, dự án hoặc nhiệm vụ cụ thể.
                     - Việc evidence nằm trong phần Projects hoặc có nhắc đến một dự án, tự nó chưa đủ để kết luận USED.
+                    - Với Communication, chỉ chọn USED khi evidence thể hiện hành vi giao tiếp cụ thể
+                      như communicated, presented, explained, discussed, reported hoặc documented;
+                      không suy luận từ một hành động kỹ thuật không liên quan.
                     - Nếu evidence không thể hiện rõ ngữ cảnh sử dụng, chọn UNKNOWN; không cố tạo ra kết luận để tránh UNKNOWN.
                     - Không thay đổi Match Status và không tự tạo kỹ năng.
                     - Mỗi skillId chỉ được trả về tối đa một lần.
