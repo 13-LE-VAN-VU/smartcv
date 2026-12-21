@@ -61,6 +61,26 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
     );
 
     /*
+     * Các cách diễn đạt phủ định yêu cầu bắt buộc.
+     * Phải kiểm tra trước REQUIRED_PATTERN và kế thừa heading,
+     * nếu không "Java is not required" sẽ bị hiểu nhầm là REQUIRED.
+     */
+    private static final Pattern NOT_REQUIRED_PATTERN = Pattern.compile(
+            "\\b(?:"
+                    + "not\\s+(?!only\\b)(?:strictly\\s+)?(?:required|mandatory|essential|necessary|needed|compulsory)"
+                    + "|not\\s+an?\\s+(?:essential|required|mandatory)\\s+(?:skill|requirement)"
+                    + "|(?:is|are|was|were)\\s+not\\s+(?:strictly\\s+)?(?:required|mandatory|essential|necessary|needed|compulsory)"
+                    + "|(?:isn't|aren't|wasn't|weren't)\\s+(?:strictly\\s+)?(?:required|mandatory|essential|necessary|needed)"
+                    + "|(?:do|does|did)\\s+not\\s+require"
+                    + "|(?:don't|doesn't|didn't)\\s+require"
+                    + "|no\\s+(?:specific\\s+)?requirement"
+                    + "|optional"
+                    + "|not\\s+(?:a\\s+)?must[- ]have"
+                    + ")\\b",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    /*
      * Từ khóa xác định kỹ năng ưu tiên.
      */
     private static final Pattern PREFERRED_PATTERN = Pattern.compile(
@@ -503,6 +523,15 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
                 start,
                 end
         );
+
+        // Phủ định cục bộ có ưu tiên cao hơn từ khóa REQUIRED hoặc
+        // heading "Requirements" được kế thừa. Nếu JD đồng thời nói rõ
+        // kỹ năng là preferred/nice-to-have thì vẫn giữ PREFERRED.
+        if (NOT_REQUIRED_PATTERN.matcher(context).find()) {
+            return PREFERRED_PATTERN.matcher(context).find()
+                    ? SkillRequirement.PREFERRED
+                    : SkillRequirement.UNKNOWN;
+        }
 
         if (REQUIRED_PATTERN.matcher(context).find()) {
             return SkillRequirement.REQUIRED;
