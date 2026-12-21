@@ -843,14 +843,14 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
 
     private int scoreSectionContext(String text, int position) {
         int currentLineStart = text.lastIndexOf(
-                '\\n',
+                '\n',
                 Math.max(0, position - 1)
         ) + 1;
         int cursor = currentLineStart - 1;
 
         // Chỉ quét ngược tối đa 50 dòng để xác định section gần nhất.
         for (int scannedLines = 0; cursor >= 0 && scannedLines < 50; scannedLines++) {
-            int previousLineStart = text.lastIndexOf('\\n', cursor - 1) + 1;
+            int previousLineStart = text.lastIndexOf('\n', cursor - 1) + 1;
             String line = text.substring(previousLineStart, cursor).strip();
             cursor = previousLineStart - 1;
 
@@ -859,8 +859,8 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
             }
 
             String heading = line
-                    .replaceFirst("^#{1,6}\\\\s*", "")
-                    .replaceFirst("^[-*+•]\\\\s*", "")
+                    .replaceFirst("^#{1,6}\\s*", "")
+                    .replaceFirst("^[-*+•]\\s*", "")
                     .replaceFirst(":$", "");
             heading = SkillNameNormalizer.normalize(heading);
 
