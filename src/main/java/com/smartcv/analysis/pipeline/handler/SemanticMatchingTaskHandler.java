@@ -49,6 +49,11 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
 
     private static final int EVIDENCE_CONTEXT_LENGTH = 80;
 
+    // Docker là công nghệ container cụ thể; Git/Maven hoặc framework backend
+    // không đủ chứng minh ứng viên có kiến thức Docker. Trong phạm vi đồ án,
+    // chỉ nhận Docker khi SKILL_MATCHING tìm thấy tên/alias trực tiếp trong CV.
+    private static final Set<String> DIRECT_EVIDENCE_ONLY_SKILLS = Set.of("docker");
+
     private static final Set<String> EXCLUDED_SYNONYMS = Set.of(
             "java enterprise edition",
             "java se",
@@ -116,6 +121,9 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
                 )
                 .stream()
                 .filter(skill -> skill.getSkillTypeSnapshot() == SkillType.HARD)
+                .filter(skill -> !DIRECT_EVIDENCE_ONLY_SKILLS.contains(
+                        normalize(skill.getSkillNameSnapshot())
+                ))
                 .sorted(Comparator
                         .comparing(
                                 AnalysisSkill::getSkillNameSnapshot,
