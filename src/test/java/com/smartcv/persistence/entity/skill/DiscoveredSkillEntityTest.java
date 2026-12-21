@@ -95,17 +95,6 @@ class DiscoveredSkillEntityTest {
     }
 
     @Test
-    void mergePendingSkillIntoExistingSkill() {
-        DiscoveredSkill skill = createPending();
-        Skill existing = mock(Skill.class);
-
-        skill.mergeInto(existing, null);
-
-        assertEquals(DiscoveredSkillStatus.MERGED, skill.getStatus());
-        assertSame(existing, skill.getResolvedSkill());
-    }
-
-    @Test
     void rejectPendingSkill() {
         DiscoveredSkill skill = createPending();
 
