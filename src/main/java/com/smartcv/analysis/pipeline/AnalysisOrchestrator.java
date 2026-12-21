@@ -135,7 +135,7 @@ public class AnalysisOrchestrator {
             contextStatus = skipTask(
                     analysisId,
                     AnalysisTaskType.CONTEXT_CLASSIFICATION,
-                    "SKILL_MATCHING hoặc SEMANTIC_MATCHING không hoàn thành."
+                    "SKILL_MATCHING không hoàn thành."
             );
         }
 
