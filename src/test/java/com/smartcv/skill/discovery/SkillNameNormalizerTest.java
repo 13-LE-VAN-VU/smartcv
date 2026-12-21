@@ -24,6 +24,14 @@ class SkillNameNormalizerTest {
     }
 
     @Test
+    void shouldNormalizeUnicodeCompatibilityCharacters() {
+        assertEquals(
+                "spring boot",
+                SkillNameNormalizer.normalize("Ｓｐｒｉｎｇ　Ｂｏｏｔ")
+        );
+    }
+
+    @Test
     void shouldReturnNullForNullOrBlankInput() {
         assertNull(SkillNameNormalizer.normalize(null));
         assertNull(SkillNameNormalizer.normalize("  "));
