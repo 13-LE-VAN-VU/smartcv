@@ -47,6 +47,7 @@ class AnalysisDetailServiceTest {
     @Mock private SuggestionEvidenceRepository evidenceRepository;
     @Mock private Analysis analysis;
     @Mock private AnalysisSkill matchedSkill;
+    @Mock private AnalysisTask semanticTask;
     @Mock private AnalysisTask contextTask;
 
     private AnalysisDetailService service;
@@ -78,7 +79,11 @@ class AnalysisDetailServiceTest {
 
         when(analysisTaskRepository
                 .findAllByAnalysis_IdOrderByIdAsc(ANALYSIS_ID))
-                .thenReturn(List.of(contextTask));
+                .thenReturn(List.of(semanticTask, contextTask));
+        when(semanticTask.getId()).thenReturn(19L);
+        when(semanticTask.getTaskType())
+                .thenReturn(AnalysisTaskType.SEMANTIC_MATCHING);
+        when(semanticTask.getStatus()).thenReturn(AnalysisTaskStatus.COMPLETED);
         when(contextTask.getId()).thenReturn(20L);
         when(contextTask.getTaskType())
                 .thenReturn(AnalysisTaskType.CONTEXT_CLASSIFICATION);
@@ -92,6 +97,18 @@ class AnalysisDetailServiceTest {
                 service.getAnalysisDetail(ANALYSIS_ID, USER_ID);
 
         assertTrue(response.scores().warnings().isEmpty());
+    }
+
+    @Test
+    void shouldWarnWhenSemanticMatchingFails() {
+        when(semanticTask.getStatus()).thenReturn(AnalysisTaskStatus.FAILED);
+        when(contextTask.getStatus()).thenReturn(AnalysisTaskStatus.COMPLETED);
+
+        AnalysisDetailResponse response =
+                service.getAnalysisDetail(ANALYSIS_ID, USER_ID);
+
+        assertTrue(response.scores().warnings().stream()
+                .anyMatch(warning -> warning.contains("Semantic Matching")));
     }
 
     @Test
