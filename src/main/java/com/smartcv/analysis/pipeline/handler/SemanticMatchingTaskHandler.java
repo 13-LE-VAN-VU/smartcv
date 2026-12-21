@@ -73,18 +73,29 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
     );
 
     private static final Set<String> PROJECT_EXPERIENCE_HEADINGS = Set.of(
-            "project", "projects", "experience", "work experience",
-            "professional experience", "internship", "internships"
+            "project", "projects", "academic projects", "personal projects",
+            "selected projects", "project experience", "portfolio",
+            "experience", "work experience", "professional experience",
+            "internship", "internships"
     );
 
     private static final Set<String> SKILL_SECTION_HEADINGS = Set.of(
-            "skills", "technical skills", "core skills", "competencies",
-            "technologies"
+            "skills", "technical skills", "core skills", "key skills",
+            "competencies", "core competencies", "technical competencies",
+            "skills and expertise", "skills & expertise", "technologies",
+            "tools and technologies", "tools & technologies",
+            "programming skills", "technical proficiencies"
     );
 
     private static final Set<String> CV_SECTION_HEADINGS = Set.of(
-            "professional summary", "summary", "technical skills", "skills",
-            "core skills", "competencies", "technologies", "projects", "project",
+            "professional summary", "summary", "profile", "professional profile",
+            "technical skills", "skills", "core skills", "key skills",
+            "competencies", "core competencies", "technical competencies",
+            "skills and expertise", "skills & expertise", "technologies",
+            "tools and technologies", "tools & technologies",
+            "programming skills", "technical proficiencies",
+            "projects", "project", "academic projects", "personal projects",
+            "selected projects", "project experience", "portfolio",
             "education", "soft skills", "languages", "work experience",
             "professional experience", "experience", "internship", "internships"
     );
@@ -513,7 +524,8 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
 
             String heading = line
                     .replaceFirst("^#{1,6}\\s*", "")
-                    .replaceFirst("^[-*+•]\\s*", "")
+                    .replaceFirst("^\\d+(?:\\.\\d+)*[.)]?\\s*", "")
+                    .replaceFirst("^[-*+•▪◦]\\s*", "")
                     .replaceFirst(":$", "");
             heading = SkillNameNormalizer.normalize(heading);
             if (heading == null) {
