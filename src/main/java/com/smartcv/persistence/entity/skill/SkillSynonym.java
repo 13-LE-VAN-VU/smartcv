@@ -1,5 +1,7 @@
 package com.smartcv.persistence.entity.skill;
 
+import com.smartcv.skill.SkillNameNormalizer;
+
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -7,7 +9,6 @@ import lombok.Getter;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
-import java.util.Locale;
 import java.util.Objects;
 
 @Getter
@@ -87,9 +88,6 @@ public class SkillSynonym {
     }
 
     private static String normalize(String value) {
-        return value
-                .trim()
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("\\s+", " ");
+        return SkillNameNormalizer.normalize(value);
     }
 }
