@@ -121,6 +121,10 @@ class ContextClassificationTaskHandlerTest {
     @Test
     void shouldPreferExplicitProjectUsageWhenPromptContainsSkillListAndUsageEvidence() {
         stubValidScenario();
+        String completeEvidence = "Technical Skills: Java, Spring Boot. "
+                + "Projects: Built a REST API using Java and Spring Boot in a university project.";
+        when(matchedSkill.getEvidenceText()).thenReturn(completeEvidence);
+        when(relatedSkill.getEvidenceText()).thenReturn(completeEvidence);
         when(matchedSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
         when(relatedSkill.getContext()).thenReturn(SkillContext.UNKNOWN);
         when(aiProvider.generateText(any())).thenAnswer(invocation -> {
@@ -148,6 +152,8 @@ class ContextClassificationTaskHandlerTest {
     @Test
     void shouldClassifyRelatedSkillAsMentionedWhenEvidenceOnlyListsIt() {
         stubValidScenario();
+        when(relatedSkill.getEvidenceText()).thenReturn(
+                "Technical Skills: Java, Spring Boot.");
         when(matchedSkill.getContext()).thenReturn(SkillContext.USED);
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
@@ -165,6 +171,12 @@ class ContextClassificationTaskHandlerTest {
     @Test
     void shouldClassifyRelatedSkillAsLearningWhenEvidenceDescribesLearning() {
         stubValidScenario();
+        when(cvSnapshot.getExtractedText()).thenReturn(
+                "Technical Skills: Java, Spring Boot. "
+                        + "Projects: Built a REST API using Java and Spring Boot in a university project. "
+                        + "Learning Spring Boot through online courses.");
+        when(relatedSkill.getEvidenceText()).thenReturn(
+                "Learning Spring Boot through online courses.");
         when(matchedSkill.getContext()).thenReturn(SkillContext.USED);
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
@@ -182,6 +194,12 @@ class ContextClassificationTaskHandlerTest {
     @Test
     void shouldKeepRelatedSkillUnknownWhenEvidenceDoesNotShowUsage() {
         stubValidScenario();
+        when(cvSnapshot.getExtractedText()).thenReturn(
+                "Technical Skills: Java, Spring Boot. "
+                        + "Projects: Built a REST API using Java and Spring Boot in a university project. "
+                        + "Spring Boot is listed as a preferred technology.");
+        when(relatedSkill.getEvidenceText()).thenReturn(
+                "Spring Boot is listed as a preferred technology.");
         when(matchedSkill.getContext()).thenReturn(SkillContext.USED);
         when(relatedSkill.getContext()).thenReturn(SkillContext.USED);
         when(aiProvider.generateText(any())).thenReturn("""
