@@ -390,8 +390,9 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
 
                     NHIỆM VỤ:
                     Với từng kỹ năng JD đang thiếu, tìm tối đa MỘT kỹ năng tốt nhất trong cvSkills
-                    có thể chứng minh ứng viên đã có năng lực tương đương hoặc năng lực nền tảng
-                    thực sự hỗ trợ kỹ năng JD. Chỉ trả kết quả khi có căn cứ chuyên môn rõ ràng.
+                    có thể chứng minh ứng viên đã có năng lực nền tảng hoặc thành phần chuyên môn
+                    liên hệ trực tiếp và thực sự hỗ trợ kỹ năng JD. Không coi đó là kỹ năng tương đương.
+                    Chỉ trả kết quả khi có căn cứ chuyên môn rõ ràng.
                     Nếu không có candidate đủ phù hợp, không tạo kết quả cho kỹ năng JD đó.
 
                     NGUYÊN TẮC:
