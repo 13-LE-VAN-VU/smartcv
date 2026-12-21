@@ -56,8 +56,9 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
     private static final Pattern REQUIRED_PATTERN = Pattern.compile(
             "\\b(required|requirements?|required\\s+skills?|required\\s+qualifications?|"
                     + "mandatory|must\\s+have|must-have|essential|"
-                    + "minimum\\s+qualification|minimum\\s+qualifications)\\b",
-            Pattern.CASE_INSENSITIVE
+                    + "minimum\\s+qualification|minimum\\s+qualifications|"
+                    + "bắt\\s+buộc|cần\\s+có|phải\\s+có|yêu\\s+cầu\\s+bắt\\s+buộc)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
 
     /*
@@ -66,7 +67,10 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
      * Spring Boot bắt buộc".
      */
     private static final Pattern REQUIREMENT_CLAUSE_BOUNDARY_PATTERN =
-            Pattern.compile("\\b(but|however|whereas)\\b", Pattern.CASE_INSENSITIVE);
+            Pattern.compile(
+                    "\\b(but|however|whereas|nhưng|tuy\\s+nhiên|trong\\s+khi)\\b",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
+            );
 
     private static final Pattern EXPLICIT_REQUIREMENT_PREDICATE_PATTERN =
             Pattern.compile(
@@ -74,8 +78,9 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
                             + ".{0,120}\\b(required|mandatory|essential|necessary|preferred|desirable)\\b"
                             + "|\\b[\\p{L}][\\p{L}\\p{N}+#./-]*"
                             + "(?:\\s+[\\p{L}][\\p{L}\\p{N}+#./-]*){0,3}"
-                            + "\\s+(?:required|mandatory|essential|necessary|preferred|desirable)\\b",
-                    Pattern.CASE_INSENSITIVE
+                            + "\\s+(?:required|mandatory|essential|necessary|preferred|desirable|"
+                            + "bắt\\s+buộc|cần\\s+có|phải\\s+có|ưu\\s+tiên|lợi\\s+thế)\\b",
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
             );
 
     /*
@@ -97,8 +102,10 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
                     + "|no\\s+(?:specific\\s+)?requirement"
                     + "|optional"
                     + "|not\\s+(?:a\\s+)?must[- ]have"
+                    + "|không\\s+(?:bắt\\s+buộc|cần(?:\\s+thiết)?|yêu\\s+cầu|phải\\s+có)"
+                    + "|không\\s+phải\\s+(?:là\\s+)?(?:yêu\\s+cầu|bắt\\s+buộc)"
                     + ")\\b",
-            Pattern.CASE_INSENSITIVE
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
 
     /*
@@ -107,18 +114,19 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
     private static final Pattern PREFERRED_PATTERN = Pattern.compile(
             "\\b(preferred|preferred\\s+qualifications?|preferred\\s+skills?|"
                     + "nice\\s+to\\s+have|nice-to-have|bonus|bonus\\s+points|"
-                    + "desirable|a\\s+plus|(?:is|are|would\\s+be|will\\s+be)\\s+an\\s+advantage)\\b",
-            Pattern.CASE_INSENSITIVE
+                    + "desirable|a\\s+plus|(?:is|are|would\\s+be|will\\s+be)\\s+an\\s+advantage|"
+                    + "ưu\\s+tiên|là\\s+lợi\\s+thế|có\\s+thêm\\s+là\\s+lợi\\s+thế|khuyến\\s+khích)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
 
     private static final Pattern REQUIRED_SECTION_PATTERN = Pattern.compile(
-            "^(requirements?|required skills?|required qualifications?|minimum qualifications?|must have|must-haves)$",
-            Pattern.CASE_INSENSITIVE
+            "^(requirements?|required skills?|required qualifications?|minimum qualifications?|must have|must-haves|kỹ năng bắt buộc|yêu cầu bắt buộc|bắt buộc)$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
 
     private static final Pattern PREFERRED_SECTION_PATTERN = Pattern.compile(
-            "^(preferred|preferred qualifications?|preferred skills?|nice to have|nice-to-have|bonus points?)$",
-            Pattern.CASE_INSENSITIVE
+            "^(preferred|preferred qualifications?|preferred skills?|nice to have|nice-to-have|bonus points?|kỹ năng ưu tiên|ưu tiên|lợi thế)$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
 
     /*
