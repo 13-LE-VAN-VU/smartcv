@@ -74,7 +74,7 @@ class SemanticMatchingTaskHandlerTest {
         when(missingAnalysisSkill.getSkillTypeSnapshot()).thenReturn(SkillType.HARD);
         when(missingAnalysisSkill.getRequirement()).thenReturn(SkillRequirement.REQUIRED);
 
-        when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
+        lenient().when(analysisSkillRepository.findAllByAnalysis_IdAndMatchStatus(
                 1L, SkillMatchStatus.MISSING)).thenReturn(List.of(missingAnalysisSkill));
         lenient().when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
                 .thenReturn(List.of(missingSkill, relatedSkill));
