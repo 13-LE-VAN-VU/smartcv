@@ -13,6 +13,7 @@ import com.smartcv.persistence.entity.cv.CvExtractionStatus;
 import com.smartcv.persistence.repository.analysis.AnalysisRepository;
 import com.smartcv.persistence.repository.analysis.AnalysisSkillRepository;
 import com.smartcv.persistence.repository.analysis.CvSnapshotRepository;
+import com.smartcv.skill.SkillNameNormalizer;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +33,20 @@ import java.util.Locale;
  */
 @Component
 public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
+
+    /*
+     * "Communication" is a soft skill and must not be marked USED merely
+     * because an unrelated project action appears in the same evidence.
+     * Require an explicit communication behavior.
+     */
+    private static final Pattern COMMUNICATION_USAGE_PATTERN = Pattern.compile(
+            "\\b(communicated|presented|explained|discussed|reported|documented|"
+                    + "wrote|authored|facilitated|negotiated|interviewed|briefed|"
+                    + "shared|informed|liaised|coordinated)\\b"
+                    + "|giao\\s+tiếp|trình\\s+bày|trao\\s+đổi|thảo\\s+luận|"
+                    + "báo\\s+cáo|viết\\s+tài\\s+liệu|phối\\s+hợp",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+    );
 
     private final AnalysisRepository analysisRepository;
     private final CvSnapshotRepository cvSnapshotRepository;
@@ -163,6 +178,18 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
             }
 
             SkillContext context = proposal.getValue();
+
+            // Backend guardrail: an unrelated action such as "developed an API"
+            // does not prove Communication was used. A direct communication
+            // behavior must be present in the exact CV evidence.
+            if (context == SkillContext.USED
+                    && isCommunicationSkill(skill)
+                    && !COMMUNICATION_USAGE_PATTERN.matcher(
+                            skill.getEvidenceText()
+                    ).find()) {
+                context = SkillContext.MENTIONED;
+            }
+
             if (skill.getContext() != context) {
                 skill.updateContext(context);
                 changedSkills.add(skill);
@@ -172,6 +199,12 @@ public class ContextClassificationTaskHandler implements AnalysisTaskHandler {
         if (!changedSkills.isEmpty()) {
             analysisSkillRepository.saveAll(changedSkills.stream().distinct().toList());
         }
+    }
+
+    private boolean isCommunicationSkill(AnalysisSkill skill) {
+        String normalizedName =
+                SkillNameNormalizer.normalize(skill.getSkillNameSnapshot());
+        return normalizedName != null && normalizedName.contains("communication");
     }
 
     private String buildPrompt(List<AnalysisSkill> skills) {
