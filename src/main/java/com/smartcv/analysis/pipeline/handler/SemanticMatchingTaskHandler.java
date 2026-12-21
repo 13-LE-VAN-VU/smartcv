@@ -461,7 +461,7 @@ public class SemanticMatchingTaskHandler implements AnalysisTaskHandler {
         }
 
         String line = text.substring(lineStart, lineEnd).strip();
-        boolean singleLineDocument = text.indexOf('\\n') < 0;
+        boolean singleLineDocument = text.indexOf('\n') < 0;
         if (line.length() <= MAX_EVIDENCE_LINE_LENGTH && !singleLineDocument) {
             return line;
         }
