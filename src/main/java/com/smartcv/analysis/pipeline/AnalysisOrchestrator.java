@@ -178,8 +178,8 @@ public class AnalysisOrchestrator {
 
         boolean hasUsefulResult =
                 skillMatchingCompleted
-                        || semanticCompleted
-                        || contextCompleted
+                        || isCompleted(semanticStatus)
+                        || isCompleted(contextStatus)
                         || atsCompleted;
 
         AnalysisTaskStatus suggestionStatus;
