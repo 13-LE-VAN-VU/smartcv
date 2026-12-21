@@ -81,12 +81,6 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
     );
 
     /*
-     * Số ký tự tối đa lấy xung quanh kỹ năng
-     * để lưu làm bằng chứng trong CV.
-     */
-    private static final int EVIDENCE_CONTEXT_LENGTH = 100;
-
-    /*
      * Các động từ thường thể hiện việc áp dụng kỹ năng.
      * Chỉ dùng để ưu tiên bằng chứng; Context Classification vẫn quyết định
      * USED / MENTIONED / LEARNING / UNKNOWN.
@@ -715,19 +709,11 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
                     continue;
                 }
 
-                int evidenceStart = Math.max(
-                        0,
-                        start - EVIDENCE_CONTEXT_LENGTH
+                String evidenceText = extractEvidenceContext(
+                        cvText,
+                        start,
+                        end
                 );
-
-                int evidenceEnd = Math.min(
-                        cvText.length(),
-                        end + EVIDENCE_CONTEXT_LENGTH
-                );
-
-                String evidenceText = cvText
-                        .substring(evidenceStart, evidenceEnd)
-                        .strip();
 
                 int evidenceScore = scoreEvidenceContext(evidenceText);
 
@@ -749,6 +735,54 @@ public class SkillMatchingTaskHandler implements AnalysisTaskHandler {
         }
 
         return Optional.ofNullable(bestEvidence);
+    }
+
+    /**
+     * Lấy toàn bộ dòng chứa kỹ năng làm bằng chứng.
+     *
+     * Không cắt cửa sổ ký tự cố định quanh tên kỹ năng vì động từ hành động
+     * có thể nằm ở đầu bullet, cách tên kỹ năng hơn 100 ký tự. Giữ nguyên
+     * dòng/bullet giúp bộ xếp hạng đánh giá được ngữ cảnh đầy đủ hơn.
+     */
+    private String extractEvidenceContext(
+            String text,
+            int start,
+            int end
+    ) {
+        int lineStart = text.lastIndexOf('\\n', Math.max(0, start - 1)) + 1;
+        int lineEnd = text.indexOf('\\n', end);
+
+        if (lineEnd < 0) {
+            lineEnd = text.length();
+        }
+
+        String lineContext = text.substring(lineStart, lineEnd).strip();
+
+        // Với CV được trích xuất thành một dòng dài, giới hạn về câu để
+        // tránh lưu toàn bộ nội dung CV làm bằng chứng cho từng kỹ năng.
+        if (lineContext.length() > 1200) {
+            int sentenceStart = lineStart;
+            for (int i = start - 1; i >= lineStart; i--) {
+                char c = text.charAt(i);
+                if (c == '.' || c == '!' || c == '?' || c == ';') {
+                    sentenceStart = i + 1;
+                    break;
+                }
+            }
+
+            int sentenceEnd = lineEnd;
+            for (int i = end; i < lineEnd; i++) {
+                char c = text.charAt(i);
+                if (c == '.' || c == '!' || c == '?' || c == ';') {
+                    sentenceEnd = i + 1;
+                    break;
+                }
+            }
+
+            return text.substring(sentenceStart, sentenceEnd).strip();
+        }
+
+        return lineContext;
     }
 
     /**
