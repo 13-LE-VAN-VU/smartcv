@@ -207,7 +207,7 @@ class SkillMatchingTaskHandlerTest {
 
                 PROJECTS
                 Developed an employee management backend application with layered architecture, authentication, validation, transaction handling, and persistence operations; implemented repository-based data access using Spring Data JPA and Hibernate.
-                Applied Object-Oriented Programming principles by separating controller, service, repository, and model responsibilities.
+                Applied object-oriented design and separated controller, service, repository, and model responsibilities.
                 """);
         when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
                 .thenReturn(List.of(springDataJpa, hibernate, oop));
@@ -236,7 +236,40 @@ class SkillMatchingTaskHandlerTest {
         assertTrue(results.get("Hibernate").getEvidenceText()
                 .contains("implemented repository-based data access"));
         assertTrue(results.get("Object-Oriented Programming").getEvidenceText()
-                .contains("Applied Object-Oriented Programming principles"));
+                .contains("Applied object-oriented design and separated controller"));
+    }
+
+    @Test
+    void shouldPreferProjectTechnologyStackOverTitleSummaryAndTechnicalSkills() {
+        Skill skill = createSkill(10L, "Java");
+
+        when(jdSnapshot.getJdContent())
+                .thenReturn("Required skills: Java.");
+        when(cvSnapshot.getExtractedText()).thenReturn("""
+                JUNIOR JAVA BACKEND DEVELOPER
+
+                PROFESSIONAL SUMMARY
+                Computer Science student with hands-on experience building Java web applications
+                using Spring Boot and Spring MVC.
+
+                TECHNICAL SKILLS
+                Programming: Java, SQL
+
+                PROJECTS
+                Employee Management Web Application
+                Java, Spring Boot, Spring MVC, Spring Data JPA, Hibernate, MySQL, Maven
+                """);
+        when(skillRepository.findAllByStatusOrderByNameAsc(SkillStatus.ACTIVE))
+                .thenReturn(List.of(skill));
+
+        AnalysisSkill result = executeAndGetSingleResult();
+
+        assertTrue(result.getEvidenceText().contains(
+                "Java, Spring Boot, Spring MVC"
+        ));
+        assertTrue(!result.getEvidenceText().contains(
+                "JUNIOR JAVA BACKEND DEVELOPER"
+        ));
     }
 
     @Test
